@@ -7,6 +7,7 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from ingest import ingest_file
+from tests.test_upload import make_pdf
 
 APP = str(Path(__file__).parent.parent / "streamlit_app.py")
 
@@ -49,7 +50,7 @@ def test_clear_chat_works_right_after_the_first_answer(app, with_document):
 
 def test_no_documents(app):
     app.run()
-    assert "No documents" in app.info[0].value
+    assert "No documents" in app.info[0].value and not app.exception
     assert not app.chat_input
 
 
@@ -76,6 +77,13 @@ def test_errors_do_not_leak_details(app, with_document, pipeline, monkeypatch):
     assert "hunter2" not in str([e.value for e in [*app.error, *app.markdown]])
 
 
+def test_empty_answer_shows_an_error(app, with_document, pipeline, monkeypatch):
+    monkeypatch.setattr(pipeline, "stream_answer", lambda *_: iter(["", " "]))
+    ask(app.run())
+    assert "Something went wrong" in app.error[0].value
+    assert app.session_state.turns == []
+
+
 def test_startup_failure_is_friendly(monkeypatch):
     from rag.config import ConfigError
 
@@ -86,3 +94,55 @@ def test_startup_failure_is_friendly(monkeypatch):
     st.cache_resource.clear()
     app = AppTest.from_file(APP, default_timeout=30).run()
     assert "can't start" in app.error[0].value and not app.exception
+
+
+def upload(app, text="The office opens at nine.", name="mine.pdf"):
+    return app.file_uploader[0].upload(name, make_pdf(text), "application/pdf").run()
+
+
+def test_upload_answers_from_the_visitors_pdf_only(app, with_document):
+    ask(app.run())
+    upload(app)
+    assert not app.error and not app.exception
+    assert app.session_state.turns == []  # a new chat for the new document
+    ask(app, "When does the office open?")
+    _, chunk = app.session_state.turns[0]["sources"][0]
+    assert (chunk.document, chunk.page) == ("mine.pdf", 1)
+
+    app.file_uploader[0].clear().run()
+    ask(app)
+    _, chunk = app.session_state.turns[0]["sources"][0]
+    assert chunk.document == "router.txt"
+
+
+def test_upload_works_without_shared_documents(app):
+    upload(app.run())
+    assert ask(app).session_state.turns
+
+
+def test_upload_is_read_once_not_on_every_click(app, pipeline, monkeypatch):
+    calls = []
+    original = type(pipeline.embeddings).embed_documents
+    monkeypatch.setattr(
+        type(pipeline.embeddings),
+        "embed_documents",
+        lambda self, texts: calls.append(1) or original(self, texts),
+    )
+    upload(app.run())
+    ask(app)
+    ask(app)
+    assert len(calls) == 1
+
+
+def test_bad_upload_explains_and_does_not_use_other_documents(app, with_document):
+    app.run()
+    app.file_uploader[0].upload("bad.pdf", b"not a pdf", "application/pdf").run()
+    assert "doesn't look like a PDF" in app.error[0].value
+    assert not app.chat_input
+
+
+def test_upload_limit_per_visit(app):
+    app.run()
+    for number in range(3):
+        assert not upload(app, name=f"{number}.pdf").error
+    assert "upload limit" in upload(app, name="4.pdf").error[0].value

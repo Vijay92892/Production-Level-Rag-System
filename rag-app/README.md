@@ -1,7 +1,7 @@
 # Ask the docs
 
 A chat app that answers questions from your documents and shows the page each answer came from.
-If the documents don't contain the answer, it says so.
+If the documents don't contain the answer, it says so. Visitors can also upload their own PDF.
 
 **How it works:** files are split into chunks and stored in Postgres with embeddings. Each question
 runs a hybrid search (meaning + exact keywords), and a language model answers from the best five chunks.
@@ -13,6 +13,7 @@ runs a hybrid search (meaning + exact keywords), and a language model answers fr
 | `rag/documents.py` | Reads, cleans and splits files |
 | `rag/db.py` | Storage, hybrid search, daily question limit |
 | `rag/pipeline.py` | Search, prompt, answer, sources |
+| `rag/upload.py` | A visitor's own PDF, kept in memory for that visit only |
 | `rag/config.py` | Settings |
 | `evals/` | Questions with known answers, to measure quality |
 | `tests/` | Automated tests (free and offline) |
@@ -51,7 +52,9 @@ uv run python -m evals.run      answers are good (uses the API)
 
 ## Good to know
 
-- Anyone who can open the app can read parts of every document in it. Only add public documents.
+- Anyone who can open the app can read parts of every document added with `ingest.py`. Only add public ones.
+- PDFs uploaded on the page are visible to that visitor only and are never saved, but their text is sent
+  to the AI provider. Limits: 5 MB, 50 pages, 3 uploads per visit (see `rag/config.py`).
 - `DAILY_QUESTION_LIMIT` caps total use across all visitors. The per-visit limit resets on page refresh.
 - Hosted models get retired. If answers stop working, update `CHAT_MODELS`. If you change
   `EMBEDDING_MODEL`, re-embed everything with `uv run ingest.py --reset <files>`.

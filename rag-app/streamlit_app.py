@@ -5,6 +5,7 @@ import logging
 import os
 import time
 from datetime import datetime, timezone
+from itertools import chain
 
 import streamlit as st
 
@@ -19,6 +20,7 @@ except FileNotFoundError:
 from rag.config import ConfigError, load_settings
 from rag.db import Store
 from rag.pipeline import RagPipeline, cited_sources
+from rag.upload import MemoryStore, UploadError, build_store, read_upload
 
 st.set_page_config(page_title="Ask the docs", page_icon=":material/menu_book:")
 
@@ -64,6 +66,39 @@ def show_sources(sources) -> None:
             st.code(chunk.content, language=None, wrap_lines=True)
 
 
+def load_upload(file) -> MemoryStore | None:
+    """Prepare a visitor's PDF once, and remember the result (or the problem) for this visit."""
+    if file is None:
+        st.session_state.upload = None
+        return None
+    upload = st.session_state.upload
+    if upload is None or upload["id"] != file.file_id:
+        upload = {"id": file.file_id, "store": None, "problem": None}
+        start = time.perf_counter()
+        try:
+            chunks = read_upload(file.name, file.getvalue(), settings)
+            if st.session_state.uploaded >= settings.session_upload_limit:
+                raise UploadError("You've reached the upload limit for this visit.")
+            # Reading a PDF uses the API too, so it counts towards the daily limit.
+            if not pipeline.store.use_daily_question(settings.daily_question_limit):
+                raise UploadError("The app has reached its free limit for today.")
+            st.session_state.uploaded += 1
+            with st.spinner("Reading your PDF..."):
+                upload["store"] = build_store(chunks, pipeline.embeddings)
+            log_event(
+                "upload_ready", chunks=len(chunks), seconds=round(time.perf_counter() - start, 1)
+            )
+        except UploadError as error:
+            upload["problem"] = str(error)
+        except Exception as error:
+            log_event("upload_failed", error=type(error).__name__)
+            upload["problem"] = "Something went wrong. Please remove the file and try again."
+        st.session_state.upload = upload
+    if upload["problem"]:
+        st.error(upload["problem"])
+    return upload["store"]
+
+
 try:
     pipeline = get_pipeline()
     documents = get_documents()
@@ -78,21 +113,49 @@ except Exception as error:
 settings = pipeline.settings
 st.session_state.setdefault("turns", [])
 st.session_state.setdefault("asked", 0)
+st.session_state.setdefault("uploaded", 0)
+st.session_state.setdefault("upload", None)
+st.session_state.setdefault("source", None)
 
 st.title("Ask the docs")
-st.caption("Answers come only from the documents listed on the left, with page numbers.")
 
 with st.sidebar:
-    st.subheader("Documents")
-    for name, _ in documents:
-        st.markdown(f"- {name}")
+    st.subheader("Your PDF")
+    file = st.file_uploader(
+        "Ask about your own PDF",
+        type="pdf",
+        max_upload_size=settings.upload_max_mb,
+        help=f"Up to {settings.upload_max_pages} pages. It must contain real text, not scans.",
+    )
+    own_pdf = load_upload(file)
+    st.caption(
+        "Only you can ask about it, and it isn't saved. Its text is sent to an AI service "
+        "to answer you, so don't upload private files."
+    )
+    if own_pdf is None and documents:
+        st.subheader("Documents")
+        for name, _ in documents:
+            st.text(name)
     if st.button("Clear chat"):
         st.session_state.turns = []
         st.rerun()
     st.caption("AI can make mistakes, so check the sources. Please don't enter private information.")
 
-if not documents:
-    st.info("No documents have been added yet.")
+# Start a new chat when the documents change, so old answers don't mix with new ones.
+source = st.session_state.upload["id"] if own_pdf else None
+if source != st.session_state.source:
+    st.session_state.source = source
+    st.session_state.turns = []
+
+if own_pdf:
+    st.caption("Answers come only from your PDF, with page numbers. Remove it to go back.")
+elif file is not None:
+    st.info("Your PDF couldn't be used. See the message in the side panel.")
+    st.stop()
+elif documents:
+    st.caption("Answers come only from the documents in the side panel. You can also upload your own PDF there.")
+else:
+    st.info("No documents have been added yet. Upload a PDF in the side panel to start.")
     st.stop()
 
 for turn in st.session_state.turns:
@@ -120,8 +183,13 @@ if question and question.strip():
             with st.spinner("Searching the documents..."):
                 history = [(t["question"], t["answer"]) for t in st.session_state.turns]
                 search_question = pipeline.standalone_question(question, history)
-                chunks = pipeline.retrieve(search_question)
-            answer = st.write_stream(pipeline.stream_answer(search_question, chunks))
+                chunks = pipeline.retrieve(search_question, own_pdf)
+                # The model can take a few seconds to start, so keep the spinner until it does.
+                words = pipeline.stream_answer(search_question, chunks)
+                first = next((w for w in words if w.strip()), None)
+                if first is None:
+                    raise RuntimeError("empty answer")
+            answer = st.write_stream(chain([first], words))
         except Exception as error:
             log_event("question_failed", error=type(error).__name__)
             st.error("Something went wrong while answering. Please try again in a minute.")

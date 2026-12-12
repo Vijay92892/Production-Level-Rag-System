@@ -92,8 +92,9 @@ class RagPipeline:
         rewritten = self._rewrite.invoke({"history": text, "question": question}).strip()
         return rewritten[: self.settings.max_question_chars] or question
 
-    def retrieve(self, question: str) -> list[Chunk]:
-        return self.store.search(
+    def retrieve(self, question: str, store=None) -> list[Chunk]:
+        """Search the shared documents, or another store such as a visitor's own PDF."""
+        return (store or self.store).search(
             question, self.embeddings.embed_query(question), self.settings.top_k
         )
 

@@ -31,14 +31,18 @@ def read_pages(path: Path) -> list[str]:
     return [clean_text(path.read_text(encoding="utf-8", errors="replace"))]
 
 
-def make_chunks(path: Path, chunk_size: int, chunk_overlap: int) -> list[Chunk]:
+def split_pages(name: str, pages: list[str], chunk_size: int, chunk_overlap: int) -> list[Chunk]:
     """Split page by page, so every chunk can be cited with one exact page."""
     splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
-    chunks = [
-        Chunk(document=path.name, page=number, content=piece)
-        for number, page in enumerate(read_pages(path), start=1)
+    return [
+        Chunk(document=name, page=number, content=piece)
+        for number, page in enumerate(pages, start=1)
         for piece in splitter.split_text(page)
     ]
+
+
+def make_chunks(path: Path, chunk_size: int, chunk_overlap: int) -> list[Chunk]:
+    chunks = split_pages(path.name, read_pages(path), chunk_size, chunk_overlap)
     if not chunks:
         raise ValueError(f"{path.name}: no text found. Scanned PDFs need OCR first.")
     return chunks

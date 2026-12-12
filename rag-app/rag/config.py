@@ -31,6 +31,11 @@ class Settings:
     daily_question_limit: int
     session_question_limit: int
     max_question_chars: int
+    # Limits for PDFs that visitors upload.
+    upload_max_mb: int = 5
+    upload_max_pages: int = 50
+    upload_max_chunks: int = 300
+    session_upload_limit: int = 3
 
 
 def load_settings() -> Settings:
@@ -54,4 +59,8 @@ def load_settings() -> Settings:
         daily_question_limit=int(os.getenv("DAILY_QUESTION_LIMIT", "200")),
         session_question_limit=int(os.getenv("SESSION_QUESTION_LIMIT", "20")),
         max_question_chars=int(os.getenv("MAX_QUESTION_CHARS", "500")),
+        upload_max_mb=int(os.getenv("UPLOAD_MAX_MB", "5")),
+        upload_max_pages=int(os.getenv("UPLOAD_MAX_PAGES", "50")),
+        upload_max_chunks=int(os.getenv("UPLOAD_MAX_CHUNKS", "300")),
+        session_upload_limit=int(os.getenv("SESSION_UPLOAD_LIMIT", "3")),
     )
