@@ -1,0 +1,58 @@
+# Ask the docs
+
+A chat app that answers questions from your documents and shows the page each answer came from.
+If the documents don't contain the answer, it says so.
+
+**How it works:** files are split into chunks and stored in Postgres with embeddings. Each question
+runs a hybrid search (meaning + exact keywords), and a language model answers from the best five chunks.
+
+| File | Job |
+|---|---|
+| `streamlit_app.py` | Chat page |
+| `ingest.py` | Adds, updates and deletes documents |
+| `rag/documents.py` | Reads, cleans and splits files |
+| `rag/db.py` | Storage, hybrid search, daily question limit |
+| `rag/pipeline.py` | Search, prompt, answer, sources |
+| `rag/config.py` | Settings |
+| `evals/` | Questions with known answers, to measure quality |
+| `tests/` | Automated tests (free and offline) |
+
+## Run it locally
+
+You need [uv](https://docs.astral.sh/uv/), an NVIDIA API key, and a Postgres database with pgvector
+(a free [Neon](https://neon.com) project works).
+
+```
+cd rag-app
+uv sync --group dev
+copy .env.example .env          (then fill in .env)
+uv run ingest.py ../docs/langchain_demo.pdf
+uv run streamlit run streamlit_app.py
+```
+
+## Check your changes
+
+```
+uv run --group dev pytest       code works (free, offline)
+uv run python -m evals.run      answers are good (uses the API)
+```
+
+## Deploy for free on Streamlit Community Cloud
+
+1. Push the code to GitHub.
+2. On https://share.streamlit.io, create an app from the repository.
+   Set the main file to `rag-app/streamlit_app.py`, and in advanced settings choose Python 3.12.
+3. In the same advanced settings, add the secrets:
+
+   ```toml
+   DATABASE_URL = "postgresql://..."
+   NVIDIA_API_KEY = "nvapi-..."
+   ```
+
+## Good to know
+
+- Anyone who can open the app can read parts of every document in it. Only add public documents.
+- `DAILY_QUESTION_LIMIT` caps total use across all visitors. The per-visit limit resets on page refresh.
+- Hosted models get retired. If answers stop working, update `CHAT_MODELS`. If you change
+  `EMBEDDING_MODEL`, re-embed everything with `uv run ingest.py --reset <files>`.
+- Free hosting sleeps when idle, so the first visit after a quiet period is slow.

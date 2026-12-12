@@ -27,3 +27,10 @@ dist/
 build/
 
 tempfile.mkdtemp()/
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# Test cache
+.pytest_cache/
+.neon

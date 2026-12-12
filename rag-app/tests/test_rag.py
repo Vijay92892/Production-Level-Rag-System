@@ -1,0 +1,125 @@
+import dataclasses
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from ingest import find_files, ingest_file
+from rag.config import ConfigError
+from rag.db import Chunk
+from rag.documents import clean_text, make_chunks
+from rag.pipeline import NO_ANSWER, RagPipeline, cited_sources
+
+
+@pytest.fixture
+def products(tmp_path):
+    path = tmp_path / "products.txt"
+    path.write_text(
+        "Product SKU-7742X is our flagship router with gigabit speeds.\n\n"
+        + "The office is open from nine to five on weekdays. " * 4
+        + "\n\nError code E_CONN_REFUSED means the server rejected the connection.",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_clean_text_repairs_what_postgres_rejects():
+    assert clean_text("a\ud83e b\x00c\n\n\n\nd  \n") == "a bc\n\nd"
+    assert clean_text("😀 ok") == "\U0001f600 ok"
+
+
+def test_clean_text_fixes_pdf_bullets():
+    assert clean_text(chr(0xF0B7) + " item") == chr(0x2022) + " item"
+
+
+def test_empty_file_is_rejected(tmp_path):
+    (tmp_path / "empty.txt").write_text("  ")
+    with pytest.raises(ValueError, match="no text found"):
+        make_chunks(tmp_path / "empty.txt", 200, 20)
+
+
+def test_duplicate_file_names_are_rejected(tmp_path):
+    for folder in ("a", "b"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "same.txt").write_text("text")
+    with pytest.raises(ValueError, match="same.txt"):
+        find_files([tmp_path])
+
+
+def test_ingest_skips_unchanged_and_replaces_changed(pipeline, products):
+    assert ingest_file(products, pipeline).startswith("saved")
+    assert ingest_file(products, pipeline) == "unchanged, skipped"
+
+    products.write_text("Only this sentence is left.", encoding="utf-8")
+    assert ingest_file(products, pipeline) == "saved 1 chunks"
+    assert pipeline.store.list_documents() == [("products.txt", 1)]
+
+
+def test_failed_save_keeps_the_old_version(pipeline, products):
+    ingest_file(products, pipeline)
+    before = pipeline.store.list_documents()
+    with pytest.raises(ValueError):
+        pipeline.store.replace_document(
+            "products.txt", "new", [Chunk("products.txt", 1, "x")], [], "fake-embedding"
+        )
+    assert pipeline.store.list_documents() == before
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [("SKU-7742X specifications", "SKU-7742X"), ("what is e_conn_refused?", "E_CONN_REFUSED")],
+)
+def test_search_finds_exact_codes_in_any_case(pipeline, products, question, expected):
+    ingest_file(products, pipeline)
+    assert expected in pipeline.retrieve(question)[0].content
+
+
+@pytest.mark.parametrize("question", ["???", "the", "a & b | !c", "'; DROP TABLE rag_chunks; --"])
+def test_search_survives_odd_questions(pipeline, products, question):
+    ingest_file(products, pipeline)
+    assert pipeline.retrieve(question)
+
+
+def test_mixing_embedding_models_is_refused(pipeline, products):
+    ingest_file(products, pipeline)
+    pipeline.store.check_embedding_model("fake-embedding")
+    with pytest.raises(ConfigError, match="--reset"):
+        pipeline.store.check_embedding_model("another-model")
+
+
+def test_daily_limit_holds_when_many_people_ask_at_once(store):
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(lambda _: store.use_daily_question(5), range(20)))
+    assert results.count(True) == 5
+    assert store.use_daily_question(0) is False
+
+
+def test_answer_and_sources(pipeline, products):
+    ingest_file(products, pipeline)
+    answer, chunks = pipeline.answer("router speed")
+    assert answer == "The router is fast [1]."
+    assert cited_sources(answer, chunks) == [(1, chunks[0])]
+    assert cited_sources("made up [9] and [0]", chunks) == []
+
+
+def test_no_documents_means_no_llm_call(pipeline):
+    assert pipeline.answer("anything") == (NO_ANSWER, [])
+
+
+def test_documents_containing_braces_do_not_break_the_prompt(pipeline, tmp_path):
+    path = tmp_path / "code.txt"
+    path.write_text('print(f"{value}") and {"key": 1}')
+    ingest_file(path, pipeline)
+    assert pipeline.answer("print value")[0]
+
+
+def test_follow_up_is_rewritten_only_with_history(settings, store):
+    from langchain_core.language_models import FakeListChatModel
+
+    llm = FakeListChatModel(responses=["How do I install LangChain?"])
+    short = dataclasses.replace(settings, max_question_chars=15)
+    pipeline = RagPipeline(settings, store, embeddings=object(), llm=llm)
+    assert pipeline.standalone_question("How do I install it?", []) == "How do I install it?"
+    history = [("What is LangChain?", "A framework.")]
+    assert pipeline.standalone_question("How do I install it?", history) == "How do I install LangChain?"
+    limited = RagPipeline(short, store, embeddings=object(), llm=llm)
+    assert len(limited.standalone_question("it?", history)) == 15

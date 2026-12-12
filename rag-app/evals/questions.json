@@ -1,0 +1,22 @@
+[
+  {"question": "What is LangChain?", "pages": [1, 13], "must_include": ["framework"]},
+  {"question": "Which problems of large language models does LangChain solve?", "pages": [1], "must_include": ["memory"]},
+  {"question": "Which model providers does LangChain support?", "pages": [2], "must_include": ["OpenAI", "Anthropic", "Hugging Face"]},
+  {"question": "How can I run local models with LangChain?", "pages": [2, 3, 4], "must_include": ["llama"]},
+  {"question": "Where can I download GGUF model files?", "pages": [2, 7], "must_include": ["TheBloke"]},
+  {"question": "What does n_batch control?", "pages": [3], "must_include": ["parallel"]},
+  {"question": "Which parameter limits the length of the output?", "pages": [3], "must_include": ["max_tokens"]},
+  {"question": "What does the stop parameter do?", "pages": [3], "must_include": ["stop words|strings|sequences"]},
+  {"question": "Which memory class does the chat app use?", "pages": [5], "must_include": ["ConversationBufferMemory"]},
+  {"question": "How do I start the Streamlit chat app?", "pages": [6, 13], "must_include": ["streamlit run app.py"]},
+  {"question": "What is used for vector search in the Chat with PDF example?", "pages": [7, 8, 10, 12], "must_include": ["FAISS"]},
+  {"question": "What does RAG stand for?", "pages": [7], "must_include": ["Retrieval-Augmented"]},
+  {"question": "What are agents according to the guide?", "pages": [7], "must_include": ["decisions"]},
+  {"question": "What chunk_size and chunk_overlap does the splitter use?", "pages": [8, 10, 12], "must_include": ["1000", "100"]},
+  {"question": "Which embedding model is used in the PDF example?", "pages": [8, 9, 10, 12], "must_include": ["all-MiniLM-L6-v2"]},
+  {"question": "What file format must the model be in for llama-cpp-python?", "pages": [2, 7, 9, 10], "must_include": ["gguf"]},
+  {"question": "Who created LangChain?", "unanswerable": true},
+  {"question": "How much does LangSmith cost per month?", "unanswerable": true},
+  {"question": "How do I deploy LangChain on Kubernetes?", "unanswerable": true},
+  {"question": "What is the capital of France?", "unanswerable": true}
+]

@@ -1,0 +1,31 @@
+[project]
+name = "rag-app"
+version = "0.1.0"
+description = "Ask questions about your documents, with page-level sources"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "langchain-core>=1.9.4",
+    "langchain-nvidia-ai-endpoints>=1.5.0",
+    "langchain-openai>=1.8.9",
+    "langchain-text-splitters>=1.2.0",
+    "psycopg[binary,pool]>=3.3.10",
+    "pypdf>=7.3.1",
+    "python-dotenv>=1.2.4",
+    "streamlit>=1.68.0",
+]
+
+[tool.uv]
+package = false
+# Keeps test tools out of the live app. Install them with: uv sync --group dev
+default-groups = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "pixeltable-pgserver>=0.7.2",
+    "pytest>=9.2.0",
+]
