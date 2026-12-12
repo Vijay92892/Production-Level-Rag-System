@@ -15,6 +15,8 @@
   {"question": "What chunk_size and chunk_overlap does the splitter use?", "pages": [8, 10, 12], "must_include": ["1000", "100"]},
   {"question": "Which embedding model is used in the PDF example?", "pages": [8, 9, 10, 12], "must_include": ["all-MiniLM-L6-v2"]},
   {"question": "What file format must the model be in for llama-cpp-python?", "pages": [2, 7, 9, 10], "must_include": ["gguf"]},
+  {"question": "What is FAISS?", "pages": [7, 8, 10, 11, 12], "must_include": ["vector"]},
+  {"question": "What is Hugging Face?", "pages": [2, 7, 8, 10, 11, 12], "must_include": ["model|embedding"]},
   {"question": "Who created LangChain?", "unanswerable": true},
   {"question": "How much does LangSmith cost per month?", "unanswerable": true},
   {"question": "How do I deploy LangChain on Kubernetes?", "unanswerable": true},
