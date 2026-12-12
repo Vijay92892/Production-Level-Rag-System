@@ -58,4 +58,5 @@ uv run python -m evals.run      answers are good (uses the API)
 - `DAILY_QUESTION_LIMIT` caps total use across all visitors. The per-visit limit resets on page refresh.
 - Hosted models get retired. If answers stop working, update `CHAT_MODELS`. If you change
   `EMBEDDING_MODEL`, re-embed everything with `uv run ingest.py --reset <files>`.
+- After a push to `main`, the live app picks up new code by itself on the next page load.
 - Free hosting sleeps when idle, so the first visit after a quiet period is slow.

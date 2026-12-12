@@ -1,11 +1,14 @@
 """The chat page. All RAG logic lives in the rag/ package."""
 
+import hashlib
 import json
 import logging
 import os
+import sys
 import time
 from datetime import datetime, timezone
 from itertools import chain
+from pathlib import Path
 
 import streamlit as st
 
@@ -16,6 +19,27 @@ try:
             os.environ.setdefault(key, str(value))
 except FileNotFoundError:
     pass  # running locally with a .env file
+
+
+
+def load_latest_code() -> str:
+    """Drop the old rag/ code from memory when a new version was deployed.
+
+    Streamlit Cloud updates the files without restarting Python, so without this the app
+    would keep running the old code until someone rebooted it.
+    """
+    files = sorted((Path(__file__).parent / "rag").glob("*.py"))
+    version = hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
+    if getattr(sys.modules.get("rag"), "loaded_version", version) != version:
+        for name in [m for m in sys.modules if m == "rag" or m.startswith("rag.")]:
+            del sys.modules[name]
+    import rag
+
+    rag.loaded_version = version
+    return version
+
+
+CODE_VERSION = load_latest_code()
 
 from rag.config import ConfigError, load_settings
 from rag.db import Store
@@ -39,8 +63,8 @@ def log_event(event: str, **data) -> None:
     log.info(json.dumps({"time": now, "event": event, **data}))
 
 
-@st.cache_resource(show_spinner="Starting up...")
-def get_pipeline() -> RagPipeline:
+@st.cache_resource(show_spinner="Starting up...", max_entries=1)
+def get_pipeline(version: str) -> RagPipeline:
     settings = load_settings()
     store = Store(settings.database_url)
     try:
@@ -54,7 +78,7 @@ def get_pipeline() -> RagPipeline:
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_documents() -> list[tuple[str, int]]:
-    return get_pipeline().store.list_documents()
+    return get_pipeline(CODE_VERSION).store.list_documents()
 
 
 def show_sources(sources) -> None:
@@ -100,7 +124,7 @@ def load_upload(file) -> MemoryStore | None:
 
 
 try:
-    pipeline = get_pipeline()
+    pipeline = get_pipeline(CODE_VERSION)
     documents = get_documents()
 except Exception as error:
     # Visitors get a short message. The details go to the private logs.
