@@ -1,0 +1,3500 @@
+{
+ "generated_at": "2026-12-18T07:36:39+00:00",
+ "embedding_model": "nvidia/nemotron-3.5-embed-1b",
+ "top_k": 5,
+ "judge_model": "qwen/qwen4-35b-a3b",
+ "live_chain": [
+  "minimaxai/minimax-m3.1-flash",
+  "nvidia/nemotron-3.5-bolt-e4b",
+  "nvidia/nemotron-3-ultra-550b-a55b"
+ ],
+ "sets": {
+  "demo": {
+   "count": 22,
+   "unanswerable": 4
+  },
+  "resume": {
+   "count": 13,
+   "unanswerable": 3
+  }
+ },
+ "spot_check": {
+  "checked": 29,
+  "agreed": 27,
+  "note": "Checked: all 9 claims it flagged and 20 random claims it passed. Of the 2 disagreements, one was too strict about a citation and one too lenient: it accepted a definition the guide never gives. So the judge can miss outside knowledge, and the real scores may be slightly lower."
+ },
+ "models": [
+  {
+   "model": "minimaxai/minimax-m3.1-flash",
+   "summary": {
+    "questions": 35,
+    "correct": 34,
+    "answerable": 28,
+    "search_hit": 28,
+    "unanswerable": 7,
+    "refused_ok": 7,
+    "judged": 27,
+    "grounded": 27,
+    "claims": 98,
+    "claims_supported": 98,
+    "citations": 87,
+    "citations_ok": 86,
+    "errors": 1,
+    "judge_errors": 0,
+    "median_seconds": 4.6,
+    "slowest_seconds": 47.0
+   },
+   "rows": [
+    {
+     "question": "What is LangChain?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      1,
+      13
+     ],
+     "pages_found": [
+      1,
+      2,
+      13,
+      4,
+      7
+     ],
+     "search_hit": true,
+     "answer": "LangChain is an open-source framework that makes it easier to build applications powered by large language models (LLMs) like GPT-4, Claude, or LLaMA.[1]\n\nIt helps you:\n- Connect LLMs with external data (like PDFs, APIs, or databases)[1]\n- Create chatbots, agents, search tools, and automation workflows[1]\n- Chain multiple steps or prompts together in a structured way[1]\n\nIt addresses common LLM limitations by adding memory, letting LLMs interact with tools (calculators, search engines, APIs), and enabling complex workflows such as summarizing a PDF → asking questions → storing answers.[1] It supports models from OpenAI, Anthropic, Hugging Face Transformers, and local models via Ollama or Llama.cpp.[2]",
+     "correct": true,
+     "seconds": 9.1,
+     "claims": [
+      {
+       "claim": "LangChain is an open-source framework that makes it easier to build applications powered by large language models (LLMs) like GPT-4, Claude, or LLaMA.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain helps you connect LLMs with external data (like PDFs, APIs, or databases).",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain helps you create chatbots, agents, search tools, and automation workflows.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain helps you chain multiple steps or prompts together in a structured way.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain addresses common LLM limitations by adding memory.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain lets LLMs interact with tools such as calculators, search engines, or APIs.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain enables complex workflows such as summarizing a PDF, asking questions, and storing answers.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports models from OpenAI, Anthropic, Hugging Face Transformers, and local models via Ollama or Llama.cpp.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which problems of large language models does LangChain solve?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2,
+      13,
+      7,
+      4
+     ],
+     "search_hit": true,
+     "answer": "According to the documents, large language models on their own:\n\n- **Don't have memory** — LangChain adds memory [1]\n- **Can't use tools or access real-time data** — LangChain lets LLMs interact with tools such as calculators, search engines, or APIs [1]\n- **Struggle to work with structured logic** — LangChain enables complex workflows, like summarizing a PDF → asking questions → storing answers [1]\n\nIn short, LangChain provides the structure, memory, and tools that LLMs need to perform useful tasks in the real world [3].",
+     "correct": true,
+     "seconds": 4.5,
+     "claims": [
+      {
+       "claim": "Large language models on their own don't have memory.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain solves the lack of memory by adding memory.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Large language models on their own can't use tools or access real-time data.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain lets LLMs interact with tools such as calculators, search engines, or APIs.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Large language models on their own struggle to work with structured logic.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain enables complex workflows, such as summarizing a PDF, then asking questions, then storing answers.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain gives large language models the structure, memory, and tools they need to perform useful tasks in the real world.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which model providers does LangChain support?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      1,
+      2,
+      7,
+      8,
+      13
+     ],
+     "search_hit": true,
+     "answer": "LangChain supports these model providers [2]:\n\n- **OpenAI** (e.g., GPT-4)\n- **Anthropic** (Claude)\n- **Hugging Face Transformers**\n- **Local models** via Ollama or Llama.cpp\n\nThe guide also notes that LangChain works with LLMs like GPT-4, Claude, and LLaMA [1].",
+     "correct": true,
+     "seconds": 3.6,
+     "claims": [
+      {
+       "claim": "LangChain supports OpenAI models (e.g., GPT-4)",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports Anthropic (Claude)",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports Hugging Face Transformers",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports local models via Ollama or Llama.cpp",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The guide notes that LangChain works with LLMs like GPT-4, Claude, and LLaMA",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "How can I run local models with LangChain?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      3,
+      4
+     ],
+     "pages_found": [
+      2,
+      4,
+      7,
+      8,
+      3
+     ],
+     "search_hit": true,
+     "answer": "## Running local models with LangChain\n\nLangChain supports local models via **Ollama** or **Llama.cpp** [1]. The examples in the documents use `llama-cpp-python` with a local `.gguf` model (e.g., LLaMA 2 or LLaMA 3) [1].\n\n### 1. Install and get a model\n\n```bash\npip install langchain llama-cpp-python\n```\n\nYou also need a local `.gguf` model file such as `llama-3-8b.Q4_K_M.gguf`, downloadable from TheBloke on Hugging Face [1].\n\n### 2. Minimal example\n\n```python\nfrom langchain.llms import LlamaCpp\n\nllm = LlamaCpp(\n    model_path=\"model/llama-3-8b.Q4_K_M.gguf\",  # Change to your actual path\n    n_ctx=2048,\n    temperature=0.7,\n    top_p=0.95,\n    n_threads=4,  # Set based on your CPU cores\n    verbose=True\n)\n\nprompt = \"Explain LangChain in simple terms.\"\nresponse = llm(prompt)\n\nprint(response)\n```\n\nThis loads the LLaMA model locally with no internet or API key, sends a simple prompt, and gets a response [5].\n\n### 3. Optional parameters you can tweak\n\n- `n_batch`: number of tokens processed in parallel (start with 32 or 64)\n- `stop`: list of stop words or strings\n- `max_tokens`: limit output length\n\n```python\nllm = LlamaCpp(\n    model_path=\"model/llama-3-8b.Q4_K_M.gguf\",\n    temperature=0.5,\n    max_tokens=100,\n    n_threads=4,\n    n_batch=64,\n    verbose=True,\n    stop=[\"\\nUser:\", \"\\nAI:\"]\n)\n```\n\n[2][5]\n\n### 4. Add a chat UI (optional)\n\nA lightweight, private ChatGPT-like interface can be built with Streamlit + LangChain + `llama-cpp-python`, running fully offline with your `.gguf` model and no OpenAI key [2]:\n\n```bash\npip install streamlit langchain llama-cpp-python\n```\n\n### 5. Chat with PDFs / RAG (optional)\n\nFor document Q&A, the documents combine a local LLaMA model with FAISS vector search and `PyPDFLoader` [3][4]:\n\n```bash\npip install llama-cpp-python langchain faiss-cpu PyPDF2\n```\n\n```python\nimport os\nfrom langchain.document_loaders import PyPDFLoader\nfrom langchain.text_splitter import CharacterTextSplitter\nfrom langchain.vectorstores import FAISS\nfrom langchain.embeddings import HuggingFaceEmbeddings\nfrom langchain.llms import LlamaCpp\nfrom langchain.chains import RetrievalQA\n\n# 1. Load and split PDF\nloader = PyPDFLoader(\"your_pdf.pdf\")\npages = loader.load()\n\nsplitter = CharacterTextSplitter(chunk_size=1000, chunk_overlap=100)\ndocs = splitter.split_documents(pages)\n\n# 2. Generate embeddings\nembedding_model = HuggingFaceEmbeddings(model_name=\"sentence-transformers/all-MiniLM-L6-v2\")\ndb = FAISS.from_documents(docs, embedding_model)\n\n# 3. Load LLaMA model locally\nllm = LlamaCpp(\n    model_path=\"model/llama-2-7b.Q4_K_M.gguf\",\n    ...\n)\n```\n\n[4]",
+     "correct": true,
+     "seconds": 15.7,
+     "claims": [
+      {
+       "claim": "LangChain supports local models via Ollama or Llama.cpp.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The examples in the documents use llama-cpp-python with a local .gguf model (e.g., LLaMA 2 or LLaMA 3).",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The required libraries are installed with 'pip install langchain llama-cpp-python'.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "You also need a local .gguf model file such as llama-3-8b.Q4_K_M.gguf, downloadable from TheBloke on Hugging Face.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The minimal example imports LlamaCpp from langchain.llms and configures it with model_path=\"model/llama-3-8b.Q4_K_M.gguf\", n_ctx=2048, temperature=0.7, top_p=0.95, n_threads=4, verbose=True, then runs the prompt \"Explain LangChain in simple terms.\" and prints the response.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "The minimal example loads the LLaMA model locally with no internet or API key, sends a simple prompt, and gets a response.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Optional parameters you can tweak are n_batch (number of tokens processed in parallel, start with 32 or 64), stop (list of stop words or strings), and max_tokens (limit output length).",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "An example configuration uses model_path=\"model/llama-3-8b.Q4_K_M.gguf\", temperature=0.5, max_tokens=100, n_threads=4, n_batch=64, verbose=True, and stop=[\"\\nUser:\", \"\\nAI:\"].",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "A lightweight, private ChatGPT-like interface can be built with Streamlit + LangChain + llama-cpp-python, running fully offline with a .gguf model and no OpenAI key.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The Streamlit chat UI packages are installed with 'pip install streamlit langchain llama-cpp-python'.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "For document Q&A, the documents combine a local LLaMA model with FAISS vector search and PyPDFLoader.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The Chat-with-PDF packages are installed with 'pip install llama-cpp-python langchain faiss-cpu PyPDF2'.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "The chat_with_pdf.py example imports PyPDFLoader, CharacterTextSplitter, FAISS, HuggingFaceEmbeddings, LlamaCpp and RetrievalQA; loads and splits \"your_pdf.pdf\" with chunk_size=1000 and chunk_overlap=100; creates embeddings with sentence-transformers/all-MiniLM-L6-v2; builds a FAISS index from the documents; and loads a local LLaMA model from \"model/llama-2-7b.Q4_K_M.gguf\".",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Where can I download GGUF model files?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      7
+     ],
+     "pages_found": [
+      2,
+      10,
+      12,
+      7,
+      10
+     ],
+     "search_hit": true,
+     "answer": "You can download GGUF model files from **TheBloke on Hugging Face** — choose a quantized GGUF version, such as `llama-2-7b.Q4_K_M.gguf` or `llama-3-8b.Q4_K_M.gguf` [1][4].",
+     "correct": true,
+     "seconds": 5.3,
+     "claims": [
+      {
+       "claim": "GGUF model files can be downloaded from TheBloke on Hugging Face.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "You should choose a quantized GGUF version, such as llama-2-7b.Q4_K_M.gguf or llama-3-8b.Q4_K_M.gguf.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What does n_batch control?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      3
+     ],
+     "pages_found": [
+      3,
+      10,
+      9,
+      5,
+      2
+     ],
+     "search_hit": true,
+     "answer": "`n_batch` controls the number of tokens processed in parallel, with a suggested starting value of 32 or 64. [1]",
+     "correct": true,
+     "seconds": 3.8,
+     "claims": [
+      {
+       "claim": "n_batch controls the number of tokens processed in parallel.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "A suggested starting value for n_batch is 32 or 64.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which parameter limits the length of the output?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      3
+     ],
+     "pages_found": [
+      3,
+      5,
+      9,
+      12,
+      6
+     ],
+     "search_hit": true,
+     "answer": "",
+     "correct": false,
+     "error": "OpenAITimeoutError: Request timed out.",
+     "seconds": 47.0
+    },
+    {
+     "question": "What does the stop parameter do?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      3
+     ],
+     "pages_found": [
+      3,
+      4,
+      5,
+      13,
+      1
+     ],
+     "search_hit": true,
+     "answer": "The documents describe `stop` only as a **list of stop words or strings** [1]. They don't give a fuller definition, but the examples show it being set to markers like `[\"User:\", \"Assistant:\"]` [3] and `[\"\\nUser:\", \"\\nAI:\"]` [2] — i.e., strings used to mark where the model's output should stop.",
+     "correct": true,
+     "seconds": 9.6,
+     "claims": [
+      {
+       "claim": "The documents describe `stop` as a list of stop words or strings.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The sources do not provide a fuller definition of `stop` beyond that description.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "An example in the sources sets `stop` to [\"User:\", \"Assistant:\"].",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "An example in the sources sets `stop` to [\"\\nUser:\", \"\\nAI:\"].",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "These values are strings used to mark where the model's output should stop.",
+       "supported": true,
+       "citation_ok": null
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which memory class does the chat app use?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      5
+     ],
+     "pages_found": [
+      5,
+      7,
+      6,
+      13,
+      11
+     ],
+     "search_hit": true,
+     "answer": "The chat app uses `ConversationBufferMemory` from `langchain.memory`, stored in `st.session_state.memory` and passed to the `ConversationChain` [1].",
+     "correct": true,
+     "seconds": 5.2,
+     "claims": [
+      {
+       "claim": "The chat app uses ConversationBufferMemory imported from langchain.memory.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The memory object is stored in st.session_state.memory.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The memory stored in st.session_state.memory is passed to the ConversationChain.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "How do I start the Streamlit chat app?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      6,
+      13
+     ],
+     "pages_found": [
+      6,
+      13,
+      11,
+      4,
+      5
+     ],
+     "search_hit": true,
+     "answer": "To start the Streamlit chat app:\n\n1. **Install the required packages** [4]:\n   ```bash\n   pip install streamlit langchain llama-cpp-python\n   ```\n2. **Save the code as `app.py`** [2]\n3. **Make sure your LLaMA 3 `.gguf` model is at** `model/llama-3-8b.Q4_K_M.gguf` [2]\n4. **Run the app** [1][2]:\n   ```bash\n   streamlit run app.py\n   ```",
+     "correct": true,
+     "seconds": 6.6,
+     "claims": [
+      {
+       "claim": "The required packages can be installed with `pip install streamlit langchain llama-cpp-python`",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The code should be saved as `app.py`",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The LLaMA 3 .gguf model should be located at `model/llama-3-8b.Q4_K_M.gguf`",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The app is run with `streamlit run app.py`",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is used for vector search in the Chat with PDF example?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7,
+      8,
+      10,
+      12
+     ],
+     "pages_found": [
+      7,
+      11,
+      10,
+      12,
+      13
+     ],
+     "search_hit": true,
+     "answer": "FAISS is used for vector search in the Chat with PDF example. [1]",
+     "correct": true,
+     "seconds": 12.0,
+     "claims": [
+      {
+       "claim": "FAISS is used for vector search in the Chat with PDF example.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What does RAG stand for?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7
+     ],
+     "pages_found": [
+      7,
+      9,
+      12,
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "RAG stands for **Retrieval-Augmented Generation**. It pulls relevant data from a database or website before answering [1].",
+     "correct": true,
+     "seconds": 4.6,
+     "claims": [
+      {
+       "claim": "RAG stands for Retrieval-Augmented Generation.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "RAG pulls relevant data from a database or website before answering.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What are agents according to the guide?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7
+     ],
+     "pages_found": [
+      1,
+      7,
+      13,
+      6,
+      5
+     ],
+     "search_hit": true,
+     "answer": "According to the guide, agents are **autonomous GPTs that take actions and make decisions** [2].",
+     "correct": true,
+     "seconds": 3.2,
+     "claims": [
+      {
+       "claim": "According to the guide, agents are autonomous GPTs that take actions and make decisions.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What chunk_size and chunk_overlap does the splitter use?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      8,
+      10,
+      12
+     ],
+     "pages_found": [
+      12,
+      8,
+      10,
+      3,
+      7
+     ],
+     "search_hit": true,
+     "answer": "The splitter uses `chunk_size=1000` and `chunk_overlap=100`.[1][2][3]",
+     "correct": true,
+     "seconds": 3.0,
+     "claims": [
+      {
+       "claim": "The text splitter is configured with chunk_size=1000 and chunk_overlap=100.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which embedding model is used in the PDF example?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      8,
+      9,
+      10,
+      12
+     ],
+     "pages_found": [
+      12,
+      8,
+      10,
+      7,
+      11
+     ],
+     "search_hit": true,
+     "answer": "The PDF example uses `HuggingFaceEmbeddings` with the model `sentence-transformers/all-MiniLM-L6-v2` to generate embeddings for the PDF chunks, which are then stored in a FAISS vector database.[1][2][3]",
+     "correct": true,
+     "seconds": 3.4,
+     "claims": [
+      {
+       "claim": "The PDF example uses HuggingFaceEmbeddings with the model `sentence-transformers/all-MiniLM-L6-v2` to generate embeddings for the PDF chunks.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The embedded PDF chunks are stored in a FAISS vector database.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What file format must the model be in for llama-cpp-python?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      7,
+      9,
+      10
+     ],
+     "pages_found": [
+      2,
+      7,
+      4,
+      10,
+      3
+     ],
+     "search_hit": true,
+     "answer": "The model must be in **GGUF format** (`.gguf`) — for example, `llama-3-8b.Q4_K_M.gguf` or `llama-2-7b.Q4_K_M.gguf`, using a quantized GGUF version [1][2].",
+     "correct": true,
+     "seconds": 4.3,
+     "claims": [
+      {
+       "claim": "The model used must be in GGUF format (.gguf).",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Example model files include llama-3-8b.Q4_K_M.gguf and llama-2-7b.Q4_K_M.gguf, and a quantized GGUF version should be chosen.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is FAISS?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7,
+      8,
+      10,
+      11,
+      12
+     ],
+     "pages_found": [
+      7,
+      8,
+      10,
+      11,
+      12
+     ],
+     "search_hit": true,
+     "answer": "The documents don't define FAISS. They only show it being used as a vector store for retrieval-based question answering over PDF chunks: it's imported from `langchain.vectorstores`, populated with `FAISS.from_documents(docs, embedding_model)` after documents are split and embedded with HuggingFace embeddings, and then turned into a retriever (`vector_db.as_retriever()`) for a `RetrievalQA` chain [2][3][4]. The setup also lists `faiss-cpu` among the packages to install [1][3].",
+     "correct": true,
+     "seconds": 5.1,
+     "claims": [
+      {
+       "claim": "The documents do not define FAISS.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "The documents show FAISS being used as a vector store for retrieval-based question answering over PDF chunks.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "FAISS is imported from langchain.vectorstores.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "FAISS is populated with FAISS.from_documents(docs, embedding_model) after documents are split and embedded with HuggingFace embeddings.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The vector store is turned into a retriever with vector_db.as_retriever() and used in a RetrievalQA chain.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The setup lists faiss-cpu among the packages to install.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is Hugging Face?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      7,
+      8,
+      10,
+      11,
+      12
+     ],
+     "pages_found": [
+      7,
+      2,
+      1,
+      13,
+      10
+     ],
+     "search_hit": true,
+     "answer": "The documents don't define Hugging Face, but they mention it in a few ways:\n\n- It's a place to download LLaMA model files in quantized GGUF format, specifically from TheBloke on Hugging Face [1][2].\n- \"Hugging Face Transformers\" is listed as one of the model types LangChain supports [3].\n- The Chat with PDF example uses `HuggingFaceEmbeddings` with the model `sentence-transformers/all-MiniLM-L6-v2` to vectorize PDF chunks for FAISS vector search [5].",
+     "correct": true,
+     "seconds": 13.2,
+     "claims": [
+      {
+       "claim": "The documents don't define Hugging Face.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "The documents mention Hugging Face in a few ways.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "Hugging Face is a place to download LLaMA model files in quantized GGUF format, specifically from TheBloke on Hugging Face.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "\"Hugging Face Transformers\" is listed as one of the model types LangChain supports.",
+       "supported": true,
+       "citation_ok": false
+      },
+      {
+       "claim": "The Chat with PDF example uses HuggingFaceEmbeddings with the model sentence-transformers/all-MiniLM-L6-v2 to vectorize PDF chunks for FAISS vector search.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Who created LangChain?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2,
+      13,
+      4,
+      7
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 3.1
+    },
+    {
+     "question": "How much does LangSmith cost per month?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      3,
+      2,
+      4,
+      13
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 6.3
+    },
+    {
+     "question": "How do I deploy LangChain on Kubernetes?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2,
+      13,
+      4,
+      7
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 5.4
+    },
+    {
+     "question": "What is the capital of France?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      13,
+      12,
+      3,
+      7
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 3.2
+    },
+    {
+     "question": "Which companies has Meera worked at?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "Meera has worked at two companies:\n\n- **Northwind Analytics** — Data Engineer, January 2023–present [1]\n- **Contoso Retail** — Junior Data Analyst, July 2021–December 2022 [1]",
+     "correct": true,
+     "seconds": 3.4,
+     "claims": [
+      {
+       "claim": "Meera has worked at two companies.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She worked at Northwind Analytics as a Data Engineer from January 2023 to present.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She worked at Contoso Retail as a Junior Data Analyst from July 2021 to December 2022.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "How much did she reduce fraud alert latency?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "She cut fraud alert latency from 15 minutes to 40 seconds — a reduction of 860 seconds (about 14 minutes 20 seconds, or ~95.6%) [1].",
+     "correct": true,
+     "seconds": 4.5,
+     "claims": [
+      {
+       "claim": "Meera Iyer cut fraud alert latency from 15 minutes to 40 seconds via a Kafka streaming pipeline.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The latency reduction equals 860 seconds, i.e. about 14 minutes 20 seconds.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The latency reduction is approximately 95.6%.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is Apache Airflow?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "The documents don't define Apache Airflow. They list it as a skill and mention that Meera Iyer \"built and maintain[ed] Apache Airflow pipelines that run 120 scheduled jobs a day\" [1].",
+     "correct": true,
+     "seconds": 5.1,
+     "claims": [
+      {
+       "claim": "The documents do not define Apache Airflow.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "The documents list Apache Airflow as a skill.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Meera Iyer built and maintains Apache Airflow pipelines.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Those Apache Airflow pipelines run 120 scheduled jobs a day.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What accuracy did the bus delay predictor reach?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      2,
+      1
+     ],
+     "search_hit": true,
+     "answer": "The bus delay predictor reached 82% accuracy. [1]",
+     "correct": true,
+     "seconds": 13.4,
+     "claims": [
+      {
+       "claim": "The bus delay predictor reached 82% accuracy.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Where did she study and what degree does she have?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "She studied at Lakeview Institute of Technology in Pune, earning a B.Tech in Information Technology (2017–2021, CGPA 8.1) [2].",
+     "correct": true,
+     "seconds": 7.7,
+     "claims": [
+      {
+       "claim": "Meera Iyer studied at Lakeview Institute of Technology in Pune.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She earned a B.Tech in Information Technology.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The B.Tech program ran from 2017 to 2021.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Her CGPA was 8.1.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which AWS services has she used?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "She has used **Amazon S3, AWS Glue, and Amazon Redshift** [1]. Her experience includes moving reporting tables from on-premise servers to these services on AWS [1].",
+     "correct": true,
+     "seconds": 4.1,
+     "claims": [
+      {
+       "claim": "Meera Iyer has used Amazon S3, AWS Glue, and Amazon Redshift.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Her experience includes moving reporting tables from on-premise servers to S3, Glue and Redshift on AWS.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What certifications does she have?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      2,
+      1
+     ],
+     "search_hit": true,
+     "answer": "AWS Certified Data Engineer – Associate (2024) [1]",
+     "correct": true,
+     "seconds": 2.8,
+     "claims": [
+      {
+       "claim": "The resume lists AWS Certified Data Engineer – Associate (2024) as a certification.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Where did she use Kafka?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "At Northwind Analytics, she built a Kafka streaming pipeline for fraud alerts, cutting alert latency from 15 minutes to 40 seconds [1].",
+     "correct": true,
+     "seconds": 3.6,
+     "claims": [
+      {
+       "claim": "At Northwind Analytics, Meera Iyer built a Kafka streaming pipeline for fraud alerts that cut alert latency from 15 minutes to 40 seconds.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "When did she start at Northwind Analytics?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "January 2023 [1]",
+     "correct": true,
+     "seconds": 2.6,
+     "claims": [
+      {
+       "claim": "January 2023 (the start date of Meera Iyer's Data Engineer role at Northwind Analytics)",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Summarize her work experience.",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "**Work experience**\n\n- **Northwind Analytics — Data Engineer (Jan 2023–present):** Builds and maintains Apache Airflow pipelines running 120 scheduled jobs a day; built a Kafka streaming pipeline for fraud alerts that cut alert latency from 15 minutes to 40 seconds; migrated reporting tables from on-premise servers to AWS (S3, Glue, Redshift). [1]\n- **Contoso Retail — Junior Data Analyst (July 2021–Dec 2022):** Built SQL reports and Power BI dashboards for store managers; automated weekly reports, saving the team 6 hours of work each week. [1]\n- **Projects:** Built a scikit-learn bus delay predictor with 82% accuracy using two years of public transport data, and contributed Parquet export functionality to the open-source `tablekit` Python library. [2]",
+     "correct": true,
+     "seconds": 7.7,
+     "claims": [
+      {
+       "claim": "Meera Iyer worked at Northwind Analytics as a Data Engineer from January 2023 to present.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "At Northwind Analytics she builds and maintains Apache Airflow pipelines that run 120 scheduled jobs a day.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She built a Kafka streaming pipeline for fraud alerts that cut alert latency from 15 minutes to 40 seconds.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She moved reporting tables from on-premise servers to AWS services S3, Glue and Redshift.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She worked at Contoso Retail as a Junior Data Analyst from July 2021 to December 2022.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "At Contoso Retail she built SQL reports and Power BI dashboards for store managers.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She automated weekly reports, saving the team 6 hours of work every week.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She built a scikit-learn bus delay predictor with 82% accuracy using two years of public transport data.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She contributed Parquet export functionality to the open-source tablekit Python library.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is her phone number?",
+     "set": "resume",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 2.3
+    },
+    {
+     "question": "What salary does she expect?",
+     "set": "resume",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      2,
+      1
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 2.5
+    },
+    {
+     "question": "How many years of Java experience does she have?",
+     "set": "resume",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 4.6
+    }
+   ]
+  },
+  {
+   "model": "nvidia/nemotron-3.5-bolt-e4b",
+   "summary": {
+    "questions": 35,
+    "correct": 34,
+    "answerable": 28,
+    "search_hit": 28,
+    "unanswerable": 7,
+    "refused_ok": 7,
+    "judged": 27,
+    "grounded": 27,
+    "claims": 61,
+    "claims_supported": 61,
+    "citations": 60,
+    "citations_ok": 57,
+    "errors": 0,
+    "judge_errors": 0,
+    "median_seconds": 1.9,
+    "slowest_seconds": 5.7
+   },
+   "rows": [
+    {
+     "question": "What is LangChain?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      1,
+      13
+     ],
+     "pages_found": [
+      1,
+      2,
+      13,
+      4,
+      7
+     ],
+     "search_hit": true,
+     "answer": "LangChain is an open-source framework that makes it easier to build applications powered by large language models (LLMs) such as GPT-4, Claude, or LLaMA [1]. It helps to connect LLMs with external data like PDFs, APIs, or databases, and it can be used to create chatbots, agents, search tools, and automation workflows by chaining multiple steps or prompts together [1]. LangChain acts as the backend framework for AI apps, providing large language models with the structure, memory, and tools needed for real-world tasks [3].\n\nLarge language models on their own do not have memory, cannot use tools or access real-time data, and struggle with structured logic [1]. LangChain addresses these issues by adding memory, allowing LLMs to interact with tools (like search engines or calculators), and enabling complex workflows [1].",
+     "correct": true,
+     "seconds": 5.4,
+     "claims": [
+      {
+       "claim": "LangChain is an open-source framework that makes it easier to build applications powered by large language models (LLMs) such as GPT-4, Claude, or LLaMA.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain helps connect LLMs with external data like PDFs, APIs, or databases.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain can be used to create chatbots, agents, search tools, and automation workflows by chaining multiple steps or prompts together.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain acts as the backend framework for AI apps, providing large language models with the structure, memory, and tools needed for real-world tasks.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Large language models on their own do not have memory, cannot use tools or access real-time data, and struggle with structured logic.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain addresses these issues by adding memory, allowing LLMs to interact with tools (like search engines or calculators), and enabling complex workflows.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which problems of large language models does LangChain solve?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2,
+      13,
+      7,
+      4
+     ],
+     "search_hit": true,
+     "answer": "LangChain solves the following problems of large language models:\n*   They don't have memory [1]\n*   They can't use tools or access real-time data [1]\n*   They struggle to work with structured logic [1]",
+     "correct": true,
+     "seconds": 2.5,
+     "claims": [
+      {
+       "claim": "LangChain solves problems of large language models on their own",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Large language models on their own don't have memory",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Large language models on their own can't use tools or access real-time data",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Large language models on their own struggle to work with structured logic",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which model providers does LangChain support?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      1,
+      2,
+      7,
+      8,
+      13
+     ],
+     "search_hit": true,
+     "answer": "LangChain supports OpenAI (e.g., GPT-4), Anthropic (Claude), Hugging Face Transformers, and local models via Ollama or Llama.cpp [2].",
+     "correct": true,
+     "seconds": 1.9,
+     "claims": [
+      {
+       "claim": "LangChain supports OpenAI models (e.g., GPT-4).",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports Anthropic models (Claude).",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports Hugging Face Transformers.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports local models via Ollama or Llama.cpp.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "How can I run local models with LangChain?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      3,
+      4
+     ],
+     "pages_found": [
+      2,
+      4,
+      7,
+      8,
+      3
+     ],
+     "search_hit": true,
+     "answer": "```\npip install langchain llama-cpp-python\n```\n[1]\n\nYou can use LangChain with local models such as:\n*   OpenAI (e.g., GPT-4) [1]\n*   Anthropic (Claude) [1]\n*   Hugging Face Transformers [1]\n*   Local models via Ollama or Llama.cpp [1]\n\nA minimal example to run a basic prompt with a local .gguf model using LangChain + llama-cpp-python involves using `LlamaCpp` [1].\n\n```python\nfrom langchain.llms import LlamaCpp\n\n# Load your local LLaMA model\nllm = LlamaCpp(\n    model_path=\"model/llama-3-8b.Q4_K_M.gguf\",  # Change to your actual path\n    n_ctx=2048,\n    temperature=0.5,\n    max_tokens=100,\n    n_threads=4,\n    n_batch=64,\n    verbose=True,\n)\n\n# Run a prompt\nprompt = \"Explain LangChain in simple terms.\"\nresponse = llm(prompt)\n\nprint(\" Response:\")\nprint(response)\n```\n[5]\n\nFor a chat-style web UI using a local LLaMA model (like LLaMA 3 in .gguf format), you can install:\n```\npip install streamlit langchain llama-cpp-python\n```\n[2]\n\nTo build a \"Chat with PDF\" example using a local LLaMA model, you can use:\n```\npip install llama-cpp-python langchain faiss-cpu PyPDF2\n```\n[3]",
+     "correct": true,
+     "seconds": 5.7,
+     "claims": [
+      {
+       "claim": "The required libraries can be installed with `pip install langchain llama-cpp-python`.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports OpenAI models (e.g., GPT-4).",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports Anthropic (Claude).",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports Hugging Face Transformers.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports local models via Ollama or Llama.cpp.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "A minimal example to run a basic prompt with a local .gguf model using LangChain + llama-cpp-python uses the `LlamaCpp` class.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The minimal code imports `from langchain.llms import LlamaCpp` and creates LlamaCpp(model_path=\"model/llama-3-8b.Q4_K_M.gguf\", n_ctx=2048, temperature=0.5, max_tokens=100, n_threads=4, n_batch=64, verbose=True), then runs the prompt \"Explain LangChain in simple terms.\" and prints the response.",
+       "supported": true,
+       "citation_ok": false
+      },
+      {
+       "claim": "For a chat-style web UI with a local LLaMA model (e.g., LLaMA 3 in .gguf format), install with `pip install streamlit langchain llama-cpp-python`.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "For a \"Chat with PDF\" example using a local LLaMA model, install with `pip install llama-cpp-python langchain faiss-cpu PyPDF2`.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Where can I download GGUF model files?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      7
+     ],
+     "pages_found": [
+      2,
+      10,
+      12,
+      7,
+      10
+     ],
+     "search_hit": true,
+     "answer": "You can download a LLaMA model file like llama-3-8b.Q4_K_M.gguf or llama-2-7b.Q4_K_M.gguf from TheBloke on Hugging Face [4] [1].",
+     "correct": true,
+     "seconds": 2.2,
+     "claims": [
+      {
+       "claim": "You can download a LLaMA model file such as llama-3-8b.Q4_K_M.gguf or llama-2-7b.Q4_K_M.gguf from TheBloke on Hugging Face.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What does n_batch control?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      3
+     ],
+     "pages_found": [
+      3,
+      10,
+      9,
+      5,
+      2
+     ],
+     "search_hit": true,
+     "answer": "`n_batch` controls the number of tokens processed in parallel, and a starting value of 32 or 64 is suggested [1].",
+     "correct": true,
+     "seconds": 1.9,
+     "claims": [
+      {
+       "claim": "n_batch controls the number of tokens processed in parallel.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "A starting value of 32 or 64 is suggested for n_batch.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which parameter limits the length of the output?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      3
+     ],
+     "pages_found": [
+      3,
+      5,
+      9,
+      12,
+      6
+     ],
+     "search_hit": true,
+     "answer": "The parameter that limits output length is `max_tokens` [1].",
+     "correct": true,
+     "seconds": 1.9,
+     "claims": [
+      {
+       "claim": "The parameter that limits output length is `max_tokens`.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What does the stop parameter do?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      3
+     ],
+     "pages_found": [
+      3,
+      4,
+      5,
+      13,
+      1
+     ],
+     "search_hit": true,
+     "answer": "The `stop` parameter can be a list of stop words or strings [2]. In an example, it was set to `[\"User:\", \"Assistant:\"]` [2].",
+     "correct": true,
+     "seconds": 2.2,
+     "claims": [
+      {
+       "claim": "The `stop` parameter can be a list of stop words or strings.",
+       "supported": true,
+       "citation_ok": false
+      },
+      {
+       "claim": "In an example, the `stop` parameter was set to [\"User:\", \"Assistant:\"].",
+       "supported": true,
+       "citation_ok": false
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which memory class does the chat app use?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      5
+     ],
+     "pages_found": [
+      5,
+      7,
+      6,
+      13,
+      11
+     ],
+     "search_hit": true,
+     "answer": "The chat app uses `ConversationBufferMemory` [1].",
+     "correct": true,
+     "seconds": 1.8,
+     "claims": [
+      {
+       "claim": "The chat app uses ConversationBufferMemory.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "How do I start the Streamlit chat app?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      6,
+      13
+     ],
+     "pages_found": [
+      6,
+      13,
+      11,
+      4,
+      5
+     ],
+     "search_hit": true,
+     "answer": "```bash\nstreamlit run app.py\n```\n[1]\n[2]",
+     "correct": true,
+     "seconds": 1.9,
+     "claims": [
+      {
+       "claim": "The command to run the app is `streamlit run app.py`.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is used for vector search in the Chat with PDF example?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7,
+      8,
+      10,
+      12
+     ],
+     "pages_found": [
+      7,
+      11,
+      10,
+      12,
+      13
+     ],
+     "search_hit": true,
+     "answer": "FAISS is used for vector search in the \"Chat with PDF\" example [1].",
+     "correct": true,
+     "seconds": 2.0,
+     "claims": [
+      {
+       "claim": "FAISS is used for vector search in the \"Chat with PDF\" example.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What does RAG stand for?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7
+     ],
+     "pages_found": [
+      7,
+      9,
+      12,
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": false,
+     "seconds": 1.8
+    },
+    {
+     "question": "What are agents according to the guide?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7
+     ],
+     "pages_found": [
+      1,
+      7,
+      13,
+      6,
+      5
+     ],
+     "search_hit": true,
+     "answer": "Agents are autonomous GPTs that take actions and make decisions [2].",
+     "correct": true,
+     "seconds": 1.8,
+     "claims": [
+      {
+       "claim": "Agents are autonomous GPTs that take actions and make decisions.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What chunk_size and chunk_overlap does the splitter use?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      8,
+      10,
+      12
+     ],
+     "pages_found": [
+      12,
+      8,
+      10,
+      3,
+      7
+     ],
+     "search_hit": true,
+     "answer": "The splitter uses a `chunk_size` of 1000 and a `chunk_overlap` of 100 [1][2][3].",
+     "correct": true,
+     "seconds": 2.5,
+     "claims": [
+      {
+       "claim": "The splitter uses a chunk_size of 1000 and a chunk_overlap of 100.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which embedding model is used in the PDF example?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      8,
+      9,
+      10,
+      12
+     ],
+     "pages_found": [
+      12,
+      8,
+      10,
+      7,
+      11
+     ],
+     "search_hit": true,
+     "answer": "The embedding model used in the PDF example is `sentence-transformers/all-MiniLM-L6-v2` [1][2][3].",
+     "correct": true,
+     "seconds": 1.8,
+     "claims": [
+      {
+       "claim": "The embedding model used in the PDF example is `sentence-transformers/all-MiniLM-L6-v2`.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What file format must the model be in for llama-cpp-python?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      7,
+      9,
+      10
+     ],
+     "pages_found": [
+      2,
+      7,
+      4,
+      10,
+      3
+     ],
+     "search_hit": true,
+     "answer": "The model must be in a quantized GGUF version, such as llama-2-7b.Q4_K_M.gguf or llama-3-8b.Q4_K_M.gguf [2].",
+     "correct": true,
+     "seconds": 2.1,
+     "claims": [
+      {
+       "claim": "The model must be in a quantized GGUF version.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Examples of such models are llama-2-7b.Q4_K_M.gguf and llama-3-8b.Q4_K_M.gguf.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is FAISS?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7,
+      8,
+      10,
+      11,
+      12
+     ],
+     "pages_found": [
+      7,
+      8,
+      10,
+      11,
+      12
+     ],
+     "search_hit": true,
+     "answer": "FAISS is used for vector search [1] and is utilized in creating a FAISS vector store from documents using HuggingFace embeddings [3].",
+     "correct": true,
+     "seconds": 1.9,
+     "claims": [
+      {
+       "claim": "FAISS is used for vector search.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "FAISS is used to create a vector store from documents using HuggingFace embeddings.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is Hugging Face?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      7,
+      8,
+      10,
+      11,
+      12
+     ],
+     "pages_found": [
+      7,
+      2,
+      1,
+      13,
+      10
+     ],
+     "search_hit": true,
+     "answer": "The documents do not define Hugging Face, but they mention that quantized GGUF versions of LLaMA models can be obtained from TheBloke on Hugging Face [1] and that a local .gguf model like llama-3-8b.Q4_K_M.gguf can be downloaded from TheBloke on Hugging Face [2].",
+     "correct": true,
+     "seconds": 2.7,
+     "claims": [
+      {
+       "claim": "The documents do not define Hugging Face.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "Quantized GGUF versions of LLaMA models can be obtained from TheBloke on Hugging Face.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "A local .gguf model like llama-3-8b.Q4_K_M.gguf can be downloaded from TheBloke on Hugging Face.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Who created LangChain?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2,
+      13,
+      4,
+      7
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 1.8
+    },
+    {
+     "question": "How much does LangSmith cost per month?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      3,
+      2,
+      4,
+      13
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 1.6
+    },
+    {
+     "question": "How do I deploy LangChain on Kubernetes?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2,
+      13,
+      4,
+      7
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 1.8
+    },
+    {
+     "question": "What is the capital of France?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      13,
+      12,
+      3,
+      7
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 2.1
+    },
+    {
+     "question": "Which companies has Meera worked at?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "Meera has worked at Northwind Analytics [1] and Contoso Retail [1].",
+     "correct": true,
+     "seconds": 2.0,
+     "claims": [
+      {
+       "claim": "Meera has worked at Northwind Analytics.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Meera has worked at Contoso Retail.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "How much did she reduce fraud alert latency?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "The Kafka streaming pipeline for fraud alerts cut alert latency from 15 minutes to 40 seconds [1].",
+     "correct": true,
+     "seconds": 1.6,
+     "claims": [
+      {
+       "claim": "A Kafka streaming pipeline for fraud alerts cut alert latency from 15 minutes to 40 seconds.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is Apache Airflow?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "Apache Airflow is a tool used to build and maintain pipelines that run 120 scheduled jobs a day [1].",
+     "correct": true,
+     "seconds": 1.7,
+     "claims": [
+      {
+       "claim": "Apache Airflow is a tool used to build and maintain pipelines that run 120 scheduled jobs a day.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What accuracy did the bus delay predictor reach?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      2,
+      1
+     ],
+     "search_hit": true,
+     "answer": "The bus delay predictor reached 82% accuracy [1].",
+     "correct": true,
+     "seconds": 1.8,
+     "claims": [
+      {
+       "claim": "The bus delay predictor reached 82% accuracy.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Where did she study and what degree does she have?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "She studied at Lakeview Institute of Technology in Pune and has a B.Tech in Information Technology [2].",
+     "correct": true,
+     "seconds": 1.7,
+     "claims": [
+      {
+       "claim": "Meera Iyer studied at Lakeview Institute of Technology in Pune.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She holds a B.Tech in Information Technology.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which AWS services has she used?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "She has used S3, Glue, and Redshift on AWS [1].",
+     "correct": true,
+     "seconds": 1.7,
+     "claims": [
+      {
+       "claim": "Meera Iyer has used S3, Glue, and Redshift on AWS.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What certifications does she have?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      2,
+      1
+     ],
+     "search_hit": true,
+     "answer": "```\nAWS Certified Data Engineer – Associate (2024)\n```\n[1]",
+     "correct": true,
+     "seconds": 1.7,
+     "claims": [
+      {
+       "claim": "The resume lists the certification AWS Certified Data Engineer – Associate (2024).",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Where did she use Kafka?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "She built a Kafka streaming pipeline for fraud alerts that reduced alert latency from 15 minutes to 40 seconds [1].",
+     "correct": true,
+     "seconds": 1.7,
+     "claims": [
+      {
+       "claim": "She built a Kafka streaming pipeline for fraud alerts while at Northwind Analytics.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The Kafka streaming pipeline reduced alert latency from 15 minutes to 40 seconds.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "When did she start at Northwind Analytics?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "January 2023 [1]",
+     "correct": true,
+     "seconds": 2.6,
+     "claims": [
+      {
+       "claim": "January 2023 (the start date of Meera Iyer's Data Engineer role at Northwind Analytics)",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Summarize her work experience.",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "At Northwind Analytics, Meera Iyer is a Data Engineer from January 2023 to the present, where she built and maintains Apache Airflow pipelines running 120 scheduled jobs daily, created a Kafka streaming pipeline for fraud alerts that reduced alert latency from 15 minutes to 40 seconds, and migrated reporting tables from on-premise servers to S3, Glue, and Redshift on AWS [1]. Previously, at Contoso Retail, she worked as a Junior Data Analyst from July 2021 to December 2022, building SQL reports and Power BI dashboards for store managers and automating weekly reports which saved the team 6 hours weekly [1].",
+     "correct": true,
+     "seconds": 2.9,
+     "claims": [
+      {
+       "claim": "Meera Iyer worked at Northwind Analytics as a Data Engineer from January 2023 to the present.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "At Northwind Analytics she built and maintains Apache Airflow pipelines that run 120 scheduled jobs a day.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She built a Kafka streaming pipeline for fraud alerts that cut alert latency from 15 minutes to 40 seconds.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She moved reporting tables from on-premise servers to S3, Glue and Redshift on AWS.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "At Contoso Retail she was a Junior Data Analyst from July 2021 to December 2022.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "At Contoso Retail she built SQL reports and Power BI dashboards for store managers.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "At Contoso Retail she automated weekly reports, saving the team 6 hours of work every week.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is her phone number?",
+     "set": "resume",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 1.5
+    },
+    {
+     "question": "What salary does she expect?",
+     "set": "resume",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      2,
+      1
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 1.5
+    },
+    {
+     "question": "How many years of Java experience does she have?",
+     "set": "resume",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 1.7
+    }
+   ]
+  },
+  {
+   "model": "nvidia/nemotron-3-ultra-550b-a55b",
+   "summary": {
+    "questions": 35,
+    "correct": 35,
+    "answerable": 28,
+    "search_hit": 28,
+    "unanswerable": 7,
+    "refused_ok": 7,
+    "judged": 28,
+    "grounded": 26,
+    "claims": 90,
+    "claims_supported": 86,
+    "citations": 62,
+    "citations_ok": 60,
+    "errors": 0,
+    "judge_errors": 0,
+    "median_seconds": 6.7,
+    "slowest_seconds": 25.9
+   },
+   "rows": [
+    {
+     "question": "What is LangChain?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      1,
+      13
+     ],
+     "pages_found": [
+      1,
+      2,
+      13,
+      4,
+      7
+     ],
+     "search_hit": true,
+     "answer": "LangChain is an open-source framework that makes it easier to build applications powered by large language models (LLMs) like GPT-4, Claude, or LLaMA [1]. It helps you:\n\n- Connect LLMs with external data (like PDFs, APIs, or databases)\n- Create chatbots, agents, search tools, and automation workflows\n- Chain multiple steps or prompts together in a structured way [1]\n\nLangChain solves key limitations of LLMs on their own (no memory, inability to use tools or access real-time data, difficulty with structured logic) by adding memory, enabling tool interaction (calculators, search engines, APIs), and supporting complex workflows [1].",
+     "correct": true,
+     "seconds": 13.3,
+     "claims": [
+      {
+       "claim": "LangChain is an open-source framework that makes it easier to build applications powered by large language models (LLMs) like GPT-4, Claude, or LLaMA.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain helps you connect LLMs with external data (like PDFs, APIs, or databases).",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain helps you create chatbots, agents, search tools, and automation workflows.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain helps you chain multiple steps or prompts together in a structured way.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Large language models on their own don't have memory, can't use tools or access real-time data, and struggle to work with structured logic.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain solves these problems by adding memory, letting LLMs interact with tools (like calculators, search engines, or APIs), and enabling complex workflows.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which problems of large language models does LangChain solve?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2,
+      13,
+      7,
+      4
+     ],
+     "search_hit": true,
+     "answer": "According to the document, large language models on their own have these limitations:\n- Don't have memory\n- Can't use tools or access real-time data\n- Struggle to work with structured logic\n\nLangChain solves these problems by:\n- Adding memory\n- Letting LLMs interact with tools (like calculators, search engines, or APIs)\n- Enabling complex workflows (like summarizing a PDF → asking questions → storing answers) [1]",
+     "correct": true,
+     "seconds": 8.1,
+     "claims": [
+      {
+       "claim": "Large language models on their own don't have memory.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "Large language models on their own can't use tools or access real-time data.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "Large language models on their own struggle to work with structured logic.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "LangChain solves these problems by adding memory.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain lets LLMs interact with tools such as calculators, search engines, or APIs.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain enables complex workflows, such as summarizing a PDF, then asking questions, then storing answers.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which model providers does LangChain support?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      1,
+      2,
+      7,
+      8,
+      13
+     ],
+     "search_hit": true,
+     "answer": "According to the documents, LangChain supports the following model providers:\n\n- OpenAI (e.g., GPT-4)\n- Anthropic (Claude)\n- Hugging Face Transformers\n- Local models via Ollama or Llama.cpp [2]",
+     "correct": true,
+     "seconds": 6.3,
+     "claims": [
+      {
+       "claim": "LangChain supports OpenAI models (e.g., GPT-4)",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports Anthropic models (Claude)",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports Hugging Face Transformers",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports local models via Ollama or Llama.cpp",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "How can I run local models with LangChain?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      3,
+      4
+     ],
+     "pages_found": [
+      2,
+      4,
+      7,
+      8,
+      3
+     ],
+     "search_hit": true,
+     "answer": "Based on the documents, you can run local models with LangChain using the **LlamaCpp** integration (via `llama-cpp-python`) with `.gguf` model files. Here's the basic process:\n\n1. **Install required packages**:\n   ```bash\n   pip install langchain llama-cpp-python\n   ```\n   (For PDF chat examples, also install `faiss-cpu` and `PyPDF2` [3])\n\n2. **Download a quantized `.gguf` model** (e.g., `llama-3-8b.Q4_K_M.gguf`) from TheBloke on Hugging Face [1][3]\n\n3. **Load and use the model**:\n   ```python\n   from langchain.llms import LlamaCpp\n\n   llm = LlamaCpp(\n       model_path=\"model/llama-3-8b.Q4_K_M.gguf\",  # your model path\n       n_ctx=2048,\n       temperature=0.7,\n       top_p=0.95,\n       n_threads=4,        # adjust for your CPU cores\n       n_batch=64,         # optional: tokens processed in parallel\n       max_tokens=100,     # optional: limit output length\n       stop=[\"\\nUser:\", \"\\nAI:\"],  # optional stop sequences\n       verbose=True\n   )\n\n   response = llm(\"Explain LangChain in simple terms.\")\n   print(response)\n   ```\n\n**Key parameters** you can tune [5]:\n- `n_ctx`: context window size\n- `temperature` / `top_p`: sampling controls\n- `n_threads`: CPU threads to use\n- `n_batch`: batch size for prompt processing\n- `stop`: list of stop strings\n- `max_tokens`: output length limit\n\nThe documents also mention LangChain supports other local options like **Ollama** [1], but the examples focus on `llama-cpp-python` with `.gguf` models.",
+     "correct": true,
+     "seconds": 25.9,
+     "claims": [
+      {
+       "claim": "You can run local models with LangChain using the LlamaCpp integration via llama-cpp-python with .gguf model files.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "The required packages for the basic setup are installed with `pip install langchain llama-cpp-python`.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "For the PDF chat examples you also need to install faiss-cpu and PyPDF2.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "A quantized .gguf model such as llama-3-8b.Q4_K_M.gguf can be downloaded from TheBloke on Hugging Face.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The model is loaded with `from langchain.llms import LlamaCpp` and instantiated with model_path, n_ctx=2048, temperature=0.7, top_p=0.95, n_threads=4, n_batch=64, max_tokens=100, stop=[\"\\nUser:\", \"\\nAI:\"], verbose=True.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "A prompt can be run with `llm(\"Explain LangChain in simple terms.\")` and the response printed.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "n_ctx is a tunable parameter (context window size).",
+       "supported": true,
+       "citation_ok": false
+      },
+      {
+       "claim": "temperature and top_p are sampling controls that can be tuned.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "n_threads sets the number of CPU threads to use.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "n_batch controls the number of tokens processed in parallel (batch size for prompt processing).",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "stop is a list of stop words or strings.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "max_tokens limits output length.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "LangChain supports local models via Ollama.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The examples in the documents focus on llama-cpp-python with .gguf models.",
+       "supported": true,
+       "citation_ok": null
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Where can I download GGUF model files?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      7
+     ],
+     "pages_found": [
+      2,
+      10,
+      12,
+      7,
+      10
+     ],
+     "search_hit": true,
+     "answer": "You can download GGUF model files from **TheBloke on Hugging Face** [1][4].",
+     "correct": true,
+     "seconds": 6.7,
+     "claims": [
+      {
+       "claim": "GGUF model files can be downloaded from TheBloke on Hugging Face.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What does n_batch control?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      3
+     ],
+     "pages_found": [
+      3,
+      10,
+      9,
+      5,
+      2
+     ],
+     "search_hit": true,
+     "answer": "According to the documents, `n_batch` controls the **number of tokens processed in parallel** (with a suggested starting value of 32 or 64) [1].",
+     "correct": true,
+     "seconds": 8.4,
+     "claims": [
+      {
+       "claim": "n_batch controls the number of tokens processed in parallel",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "A suggested starting value for n_batch is 32 or 64",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which parameter limits the length of the output?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      3
+     ],
+     "pages_found": [
+      3,
+      5,
+      9,
+      12,
+      6
+     ],
+     "search_hit": true,
+     "answer": "The parameter that limits the length of the output is `max_tokens` [1].",
+     "correct": true,
+     "seconds": 5.2,
+     "claims": [
+      {
+       "claim": "The parameter that limits the length of the output is `max_tokens`.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What does the stop parameter do?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      3
+     ],
+     "pages_found": [
+      3,
+      4,
+      5,
+      13,
+      1
+     ],
+     "search_hit": true,
+     "answer": "The documents don't explicitly define what the `stop` parameter does, but they show it being used in the `LlamaCpp` initialization as a list of strings that likely halt generation when encountered.\n\n- Source 1 lists `stop` as an optional parameter: \"List of stop words or strings\" and shows `stop=[\"\\nUser:\", \"\\nAI:\"]` [1].\n- Source 3 uses `stop=[\"User:\", \"Assistant:\"]` in the model loading function [3].",
+     "correct": true,
+     "seconds": 12.0,
+     "claims": [
+      {
+       "claim": "The documents don't explicitly define what the `stop` parameter does.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "The documents show `stop` being used in the `LlamaCpp` initialization as a list of strings that likely halt generation when encountered.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "Source 1 lists `stop` as an optional parameter described as a 'List of stop words or strings'.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Source 1 shows the code `stop=[\"\\nUser:\", \"\\nAI:\"]`.",
+       "supported": false,
+       "citation_ok": false
+      },
+      {
+       "claim": "Source 3 uses `stop=[\"User:\", \"Assistant:\"]` in the model loading function.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": false
+    },
+    {
+     "question": "Which memory class does the chat app use?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      5
+     ],
+     "pages_found": [
+      5,
+      7,
+      6,
+      13,
+      11
+     ],
+     "search_hit": true,
+     "answer": "The chat app uses `ConversationBufferMemory` from LangChain [1].",
+     "correct": true,
+     "seconds": 5.3,
+     "claims": [
+      {
+       "claim": "The chat app uses ConversationBufferMemory from LangChain.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "How do I start the Streamlit chat app?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      6,
+      13
+     ],
+     "pages_found": [
+      6,
+      13,
+      11,
+      4,
+      5
+     ],
+     "search_hit": true,
+     "answer": "To start the Streamlit chat app:\n\n1. Save the code as `app.py`\n2. Ensure your LLaMA 3 `.gguf` model is at `model/llama-3-8b.Q4_K_M.gguf` [2]\n3. Run the command:\n```\nstreamlit run app.py\n``` [1][2]",
+     "correct": true,
+     "seconds": 7.0,
+     "claims": [
+      {
+       "claim": "Save the code as `app.py`.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "Ensure your LLaMA 3 `.gguf` model is at `model/llama-3-8b.Q4_K_M.gguf`.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Run the command `streamlit run app.py` to start the Streamlit chat app.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is used for vector search in the Chat with PDF example?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7,
+      8,
+      10,
+      12
+     ],
+     "pages_found": [
+      7,
+      11,
+      10,
+      12,
+      13
+     ],
+     "search_hit": true,
+     "answer": "FAISS is used for vector search in the Chat with PDF example [1].",
+     "correct": true,
+     "seconds": 7.1,
+     "claims": [
+      {
+       "claim": "FAISS is used for vector search in the Chat with PDF example.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What does RAG stand for?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7
+     ],
+     "pages_found": [
+      7,
+      9,
+      12,
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "RAG stands for **Retrieval-Augmented Generation** [1].",
+     "correct": true,
+     "seconds": 5.4,
+     "claims": [
+      {
+       "claim": "RAG stands for Retrieval-Augmented Generation.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What are agents according to the guide?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7
+     ],
+     "pages_found": [
+      1,
+      7,
+      13,
+      6,
+      5
+     ],
+     "search_hit": true,
+     "answer": "According to the guide, agents are described as \"Autonomous GPTs that take actions and make decisions\" [2]. The documents don't provide a more detailed definition beyond this brief description in the use case examples table.",
+     "correct": true,
+     "seconds": 5.2,
+     "claims": [
+      {
+       "claim": "The guide describes agents as \"Autonomous GPTs that take actions and make decisions\".",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "This description of agents appears in the use case examples table.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The documents do not provide a more detailed definition of agents beyond that brief description.",
+       "supported": true,
+       "citation_ok": null
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What chunk_size and chunk_overlap does the splitter use?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      8,
+      10,
+      12
+     ],
+     "pages_found": [
+      12,
+      8,
+      10,
+      3,
+      7
+     ],
+     "search_hit": true,
+     "answer": "The splitter uses `chunk_size=1000` and `chunk_overlap=100` [1][2][3].",
+     "correct": true,
+     "seconds": 10.2,
+     "claims": [
+      {
+       "claim": "The splitter uses chunk_size=1000 and chunk_overlap=100.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which embedding model is used in the PDF example?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      8,
+      9,
+      10,
+      12
+     ],
+     "pages_found": [
+      12,
+      8,
+      10,
+      7,
+      11
+     ],
+     "search_hit": true,
+     "answer": "The embedding model used in the PDF example is **sentence-transformers/all-MiniLM-L6-v2** [1][2][3].",
+     "correct": true,
+     "seconds": 6.4,
+     "claims": [
+      {
+       "claim": "The embedding model used in the PDF example is sentence-transformers/all-MiniLM-L6-v2.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What file format must the model be in for llama-cpp-python?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      7,
+      9,
+      10
+     ],
+     "pages_found": [
+      2,
+      7,
+      4,
+      10,
+      3
+     ],
+     "search_hit": true,
+     "answer": "The model must be in **.gguf format** (a quantized GGUF version) [1][2][3][4][5].",
+     "correct": true,
+     "seconds": 6.7,
+     "claims": [
+      {
+       "claim": "The model used must be in .gguf format.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The .gguf model should be a quantized GGUF version.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is FAISS?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      7,
+      8,
+      10,
+      11,
+      12
+     ],
+     "pages_found": [
+      7,
+      8,
+      10,
+      11,
+      12
+     ],
+     "search_hit": true,
+     "answer": "The documents don't define what FAISS stands for or its full technical description. They do tell us that:\n\n- FAISS is used for **vector search** [1]\n- It serves as a **vector store** (`langchain.vectorstores.FAISS`) to store document embeddings generated by `HuggingFaceEmbeddings` [2][3][5]\n- It's used to create a retriever (`vector_db.as_retriever()`) for a RetrievalQA chain [4]",
+     "correct": true,
+     "seconds": 12.8,
+     "claims": [
+      {
+       "claim": "The documents don't define what FAISS stands for or give its full technical description.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "FAISS is used for vector search.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "FAISS serves as a vector store, imported from langchain.vectorstores.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "FAISS stores document embeddings generated by HuggingFaceEmbeddings (via FAISS.from_documents).",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "FAISS is used to create a retriever via vector_db.as_retriever() for a RetrievalQA chain.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is Hugging Face?",
+     "set": "demo",
+     "unanswerable": false,
+     "pages_expected": [
+      2,
+      7,
+      8,
+      10,
+      11,
+      12
+     ],
+     "pages_found": [
+      7,
+      2,
+      1,
+      13,
+      10
+     ],
+     "search_hit": true,
+     "answer": "The documents don't define what Hugging Face is. They only mention it as:\n\n- A place to download quantized GGUF model files (like `llama-3-8b.Q4_K_M.gguf`) from TheBloke [1][2]\n- The source for embedding models used with `HuggingFaceEmbeddings`, such as `sentence-transformers/all-MiniLM-L6-v2` [5]",
+     "correct": true,
+     "seconds": 13.9,
+     "claims": [
+      {
+       "claim": "The documents don't define what Hugging Face is.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "The documents mention Hugging Face as a place to download quantized GGUF model files (like llama-3-8b.Q4_K_M.gguf) from TheBloke.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The documents mention Hugging Face as the source for embedding models used with HuggingFaceEmbeddings, such as sentence-transformers/all-MiniLM-L6-v2.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Who created LangChain?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2,
+      13,
+      4,
+      7
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 6.2
+    },
+    {
+     "question": "How much does LangSmith cost per month?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      3,
+      2,
+      4,
+      13
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 7.9
+    },
+    {
+     "question": "How do I deploy LangChain on Kubernetes?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2,
+      13,
+      4,
+      7
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 9.6
+    },
+    {
+     "question": "What is the capital of France?",
+     "set": "demo",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      13,
+      12,
+      3,
+      7
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 5.0
+    },
+    {
+     "question": "Which companies has Meera worked at?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "Meera Iyer has worked at two companies:\n\n1. **Northwind Analytics** – Data Engineer (January 2023 – present) [1]\n2. **Contoso Retail** – Junior Data Analyst (July 2021 – December 2022) [1]",
+     "correct": true,
+     "seconds": 5.0,
+     "claims": [
+      {
+       "claim": "Meera Iyer has worked at two companies.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "Meera Iyer worked at Northwind Analytics as a Data Engineer from January 2023 to present.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "Meera Iyer worked at Contoso Retail as a Junior Data Analyst from July 2021 to December 2022.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "How much did she reduce fraud alert latency?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "She cut fraud alert latency from 15 minutes to 40 seconds [1].",
+     "correct": true,
+     "seconds": 10.7,
+     "claims": [
+      {
+       "claim": "Meera Iyer cut fraud alert latency from 15 minutes to 40 seconds.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is Apache Airflow?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "The documents don't define Apache Airflow. They only mention that the candidate \"Built and maintain Apache Airflow pipelines that run 120 scheduled jobs a day\" at Northwind Analytics [1].",
+     "correct": true,
+     "seconds": 21.1,
+     "claims": [
+      {
+       "claim": "The documents do not define Apache Airflow.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "The sources state that the candidate built and maintains Apache Airflow pipelines that run 120 scheduled jobs a day.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The Airflow pipeline work was done at Northwind Analytics.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What accuracy did the bus delay predictor reach?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      2,
+      1
+     ],
+     "search_hit": true,
+     "answer": "The bus delay predictor reached 82% accuracy [1].",
+     "correct": true,
+     "seconds": 9.5,
+     "claims": [
+      {
+       "claim": "The bus delay predictor reached 82% accuracy.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Where did she study and what degree does she have?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "She earned a B.Tech in Information Technology from Lakeview Institute of Technology in Pune (2017–2021) [2].",
+     "correct": true,
+     "seconds": 8.8,
+     "claims": [
+      {
+       "claim": "Meera Iyer earned a B.Tech in Information Technology from Lakeview Institute of Technology in Pune, 2017–2021.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "The resume subject is female (referred to as \"she\").",
+       "supported": true,
+       "citation_ok": null
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Which AWS services has she used?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "Based on the resume, Meera Iyer has used the following AWS services:\n\n- **S3** (Simple Storage Service)\n- **Glue** (data integration service)\n- **Redshift** (data warehouse)\n\nThese are listed in her Skills section as \"AWS (S3, Glue, Redshift)\" and mentioned in her experience at Northwind Analytics where she \"Moved reporting tables from on-premise servers to S3, Glue and Redshift on AWS\" [1].",
+     "correct": true,
+     "seconds": 5.4,
+     "claims": [
+      {
+       "claim": "Meera Iyer has used AWS services S3, Glue, and Redshift.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "S3 stands for Simple Storage Service.",
+       "supported": false,
+       "citation_ok": null
+      },
+      {
+       "claim": "Glue is a data integration service.",
+       "supported": false,
+       "citation_ok": null
+      },
+      {
+       "claim": "Redshift is a data warehouse.",
+       "supported": false,
+       "citation_ok": null
+      },
+      {
+       "claim": "S3, Glue, and Redshift are listed in her Skills section as \"AWS (S3, Glue, Redshift)\".",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "S3, Glue, and Redshift are mentioned in her experience at Northwind Analytics, where she moved reporting tables from on-premise servers to S3, Glue and Redshift on AWS.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": false
+    },
+    {
+     "question": "What certifications does she have?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      2
+     ],
+     "pages_found": [
+      2,
+      1
+     ],
+     "search_hit": true,
+     "answer": "According to the resume, she has one certification: **AWS Certified Data Engineer – Associate (2024)** [1].",
+     "correct": true,
+     "seconds": 4.9,
+     "claims": [
+      {
+       "claim": "The resume lists one certification: AWS Certified Data Engineer – Associate (2024).",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Where did she use Kafka?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "She used Kafka at **Northwind Analytics** (Data Engineer, January 2023 – present), where she built a Kafka streaming pipeline for fraud alerts [1].",
+     "correct": true,
+     "seconds": 5.3,
+     "claims": [
+      {
+       "claim": "Meera Iyer used Kafka at Northwind Analytics.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She worked at Northwind Analytics as a Data Engineer from January 2023 to present.",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "At Northwind Analytics she built a Kafka streaming pipeline for fraud alerts.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "When did she start at Northwind Analytics?",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "January 2023 [1]",
+     "correct": true,
+     "seconds": 4.1,
+     "claims": [
+      {
+       "claim": "January 2023 is the start date of Meera Iyer's Data Engineer role at Northwind Analytics, per the resume.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "Summarize her work experience.",
+     "set": "resume",
+     "unanswerable": false,
+     "pages_expected": [
+      1
+     ],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "Meera Iyer has three years of experience across two roles:\n\n**Northwind Analytics – Data Engineer (Jan 2023–present)**  \n- Built and maintains Apache Airflow pipelines running 120 scheduled jobs daily.  \n- Developed a Kafka streaming pipeline for fraud alerts, reducing latency from 15 minutes to 40 seconds.  \n- Migrated reporting tables from on-premise servers to AWS (S3, Glue, Redshift) [1].\n\n**Contoso Retail – Junior Data Analyst (Jul 2021–Dec 2022)**  \n- Created SQL reports and Power BI dashboards for store managers.  \n- Automated weekly reports, saving the team 6 hours per week [1].",
+     "correct": true,
+     "seconds": 9.7,
+     "claims": [
+      {
+       "claim": "Meera Iyer has three years of experience.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "Meera Iyer's experience spans two roles.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "She worked at Northwind Analytics as a Data Engineer from January 2023 to present.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "She built and maintains Apache Airflow pipelines that run 120 scheduled jobs a day.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "She built a Kafka streaming pipeline for fraud alerts that cut alert latency from 15 minutes to 40 seconds.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "She moved reporting tables from on-premise servers to AWS (S3, Glue, Redshift).",
+       "supported": true,
+       "citation_ok": true
+      },
+      {
+       "claim": "She worked at Contoso Retail as a Junior Data Analyst from July 2021 to December 2022.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "She built SQL reports and Power BI dashboards for store managers.",
+       "supported": true,
+       "citation_ok": null
+      },
+      {
+       "claim": "She automated weekly reports, saving the team 6 hours of work every week.",
+       "supported": true,
+       "citation_ok": true
+      }
+     ],
+     "grounded": true
+    },
+    {
+     "question": "What is her phone number?",
+     "set": "resume",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 4.4
+    },
+    {
+     "question": "What salary does she expect?",
+     "set": "resume",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      2,
+      1
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 4.2
+    },
+    {
+     "question": "How many years of Java experience does she have?",
+     "set": "resume",
+     "unanswerable": true,
+     "pages_expected": [],
+     "pages_found": [
+      1,
+      2
+     ],
+     "search_hit": true,
+     "answer": "I couldn't find that in the documents.",
+     "correct": true,
+     "seconds": 5.5
+    }
+   ]
+  }
+ ]
+}

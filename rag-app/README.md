@@ -8,14 +8,16 @@ runs a hybrid search (meaning + exact keywords), and a language model answers fr
 
 | File | Job |
 |---|---|
-| `streamlit_app.py` | Chat page |
+| `streamlit_app.py` | Entry point: settings, code reloading, page menu |
+| `app_pages/chat.py` | Chat page |
+| `app_pages/evaluation.py` | Evaluation page: shows the latest saved test results |
 | `ingest.py` | Adds, updates and deletes documents |
 | `rag/documents.py` | Reads, cleans and splits files |
 | `rag/db.py` | Storage, hybrid search, daily question limit |
 | `rag/pipeline.py` | Search, prompt, answer, sources |
 | `rag/upload.py` | A visitor's own PDF, kept in memory for that visit only |
 | `rag/config.py` | Settings |
-| `evals/` | Questions with known answers, to measure quality |
+| `evals/` | Question sets, AI judge and test runner; results in `evals/results/latest.json` |
 | `tests/` | Automated tests (free and offline) |
 
 ## Run it locally
@@ -37,6 +39,15 @@ uv run streamlit run streamlit_app.py
 uv run --group dev pytest       code works (free, offline)
 uv run python -m evals.run      answers are good (uses the API)
 ```
+
+To refresh the Evaluation page, run the full report and commit the results file:
+
+```
+uv run python -m evals.run --models each --judge --save evals/results/latest.json
+```
+
+It answers 35 questions with every model and checks each answer with an AI judge
+(`EVAL_JUDGE_MODEL`, a different model from the ones tested). Expect it to take a while on the free API.
 
 ## Deploy for free on Streamlit Community Cloud
 

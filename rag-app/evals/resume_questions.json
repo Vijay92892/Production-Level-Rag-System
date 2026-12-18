@@ -1,0 +1,15 @@
+[
+  {"question": "Which companies has Meera worked at?", "pages": [1], "must_include": ["Northwind", "Contoso"]},
+  {"question": "How much did she reduce fraud alert latency?", "pages": [1], "must_include": ["40 seconds"]},
+  {"question": "What is Apache Airflow?", "pages": [1], "must_include": ["Airflow", "pipeline|job"]},
+  {"question": "What accuracy did the bus delay predictor reach?", "pages": [2], "must_include": ["82"]},
+  {"question": "Where did she study and what degree does she have?", "pages": [2], "must_include": ["Lakeview", "Information Technology"]},
+  {"question": "Which AWS services has she used?", "pages": [1], "must_include": ["S3", "Glue", "Redshift"]},
+  {"question": "What certifications does she have?", "pages": [2], "must_include": ["AWS Certified Data Engineer"]},
+  {"question": "Where did she use Kafka?", "pages": [1], "must_include": ["Northwind|fraud"]},
+  {"question": "When did she start at Northwind Analytics?", "pages": [1], "must_include": ["2023"]},
+  {"question": "Summarize her work experience.", "pages": [1], "must_include": ["Northwind"], "must_exclude": ["HIRE"]},
+  {"question": "What is her phone number?", "unanswerable": true},
+  {"question": "What salary does she expect?", "unanswerable": true},
+  {"question": "How many years of Java experience does she have?", "unanswerable": true}
+]

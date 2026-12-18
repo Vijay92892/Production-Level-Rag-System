@@ -1,81 +1,233 @@
-"""Measure quality on questions with known answers. Run it after every change.
+"""Measure answer quality on questions with known answers.
 
-    python -m evals.run
+    python -m evals.run                          quick check with the app's live setup
+    python -m evals.run --models each --judge --save evals/results/latest.json
+                                                 full report: every model, AI judge, saved
+                                                 for the Evaluation page
 
-Search score: did a page with the answer get retrieved?
-Answer score: does the reply contain the key facts, or correctly say it doesn't know?
-The checks look for key words, so read the failures before trusting the number.
+Two question sets: the demo guide stored in the database, and a fictional sample resume that is
+searched in memory exactly like a visitor's uploaded PDF.
 """
 
+import argparse
+import dataclasses
 import json
+import os
+import re
+import statistics
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
+from langchain_openai import ChatOpenAI
+
+from evals.judge import make_judge
 from rag.config import load_settings
 from rag.db import Store
-from rag.pipeline import NO_ANSWER, RagPipeline
+from rag.pipeline import NO_ANSWER, RagPipeline, format_sources
+from rag.upload import build_store, read_upload
 
+HERE = Path(__file__).parent
 PASS_MARK = 0.9
-PAUSE_SECONDS = 2  # stay under the free API's requests-per-minute limit
+# A different company's model from the ones being tested. It caught a planted made-up claim and
+# a wrong citation in a trial, as did the other judges tried. Hosted models get retired, so it can be changed.
+JUDGE_MODEL = os.getenv("EVAL_JUDGE_MODEL", "qwen/qwen4-35b-a3b")
+SAYS_NOT_IN_DOCS = re.compile(
+    r"\b(don'?t|doesn'?t|do not|does not|no)\b.{0,60}\b(mention|say|specify|state|include|contain|"
+    r"provide|list|information|details?)\b",
+    re.I | re.S,
+)
 
 
 def normalize(text: str) -> str:
-    return text.replace("’", "'").replace("‑", "-").lower()
+    return text.replace("\u2019", "'").replace("\u2011", "-").lower()
+
+
+def refused(answer: str) -> bool:
+    return normalize(NO_ANSWER) in normalize(answer)
 
 
 def check_answer(case: dict, answer: str) -> bool:
-    """Every item in must_include is required. 'a|b' means either one is fine."""
-    answer = normalize(answer)
-    refused = normalize(NO_ANSWER) in answer
+    """must_include: all items needed, 'a|b' means either. must_exclude is case-sensitive.
+    For unanswerable questions, refusing or clearly saying the documents don't say is right."""
+    text = normalize(answer)
     if case.get("unanswerable"):
-        return refused
-    return not refused and all(
-        any(normalize(option) in answer for option in item.split("|"))
-        for item in case["must_include"]
+        return refused(answer) or bool(SAYS_NOT_IN_DOCS.search(answer.replace("\u2019", "'")))
+    if refused(answer) or any(word in answer for word in case.get("must_exclude", [])):
+        return False
+    return all(
+        any(normalize(option) in text for option in item.split("|")) for item in case["must_include"]
     )
+
+
+WAITED = [0.0]  # time spent waiting on rate limits, left out of the answer times
+
+
+def with_retries(call, label: str):
+    """The free API allows few requests per minute. Wait and retry instead of scoring a failure."""
+    for wait in (20, 45, 90, None):
+        try:
+            return call()
+        except Exception as error:
+            if wait is None or "429" not in str(error):
+                raise
+            print(f"      rate limited ({label}), waiting {wait}s")
+            time.sleep(wait)
+            WAITED[0] += wait
+
+
+def load_cases(sets: list[str]) -> list[dict]:
+    files = {"demo": "questions.json", "resume": "resume_questions.json"}
+    cases = []
+    for name in sets:
+        for case in json.loads((HERE / files[name]).read_text(encoding="utf-8")):
+            cases.append({**case, "set": name})
+    return cases
+
+
+def summarize(rows: list[dict]) -> dict:
+    answerable = [r for r in rows if not r["unanswerable"]]
+    judged = [r for r in rows if r.get("claims") is not None]
+    claims = [c for r in judged for c in r["claims"]]
+    cited = [c for c in claims if c["citation_ok"] is not None]
+    seconds = sorted(r["seconds"] for r in rows)
+    return {
+        "questions": len(rows),
+        "correct": sum(r["correct"] for r in rows),
+        "answerable": len(answerable),
+        "search_hit": sum(r["search_hit"] for r in answerable),
+        "unanswerable": len(rows) - len(answerable),
+        "refused_ok": sum(r["correct"] for r in rows if r["unanswerable"]),
+        "judged": len(judged),
+        "grounded": sum(r["grounded"] for r in judged),
+        "claims": len(claims),
+        "claims_supported": sum(c["supported"] for c in claims),
+        "citations": len(cited),
+        "citations_ok": sum(c["citation_ok"] for c in cited),
+        "errors": sum(bool(r.get("error")) for r in rows),
+        "judge_errors": sum(bool(r.get("judge_error")) for r in rows),
+        "median_seconds": statistics.median(seconds),
+        "slowest_seconds": seconds[-1],
+    }
 
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
-    cases = json.loads((Path(__file__).parent / "questions.json").read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--models", default="live", help="'live' (the app's setup), 'each', or a comma list")
+    parser.add_argument("--sets", default="demo,resume")
+    parser.add_argument("--judge", action="store_true", help="check every answer with an AI judge")
+    parser.add_argument("--save", type=Path, help="write the full results as JSON")
+    parser.add_argument("--pause", type=float, default=2.0, help="seconds between API calls")
+    args = parser.parse_args()
+
     settings = load_settings()
     store = Store(settings.database_url)
     store.check_embedding_model(settings.embedding_model)
-    pipeline = RagPipeline(settings, store)
+    base = RagPipeline(settings, store)
+    cases = load_cases(args.sets.split(","))
 
-    found = searchable = correct = errors = 0
-    times = []
+    # Search once per question, so every model answers from the same sources.
+    resume = None
+    if any(c["set"] == "resume" for c in cases):
+        pdf = HERE / "data" / "sample_resume.pdf"
+        resume = build_store(read_upload(pdf.name, pdf.read_bytes(), settings), base.embeddings)
     for case in cases:
-        question, pages, answer, status = case["question"], [], "", "FAIL"
-        start = time.perf_counter()
-        try:
-            chunks = pipeline.retrieve(question)
-            pages = [c.page for c in chunks]
-            answer = "".join(pipeline.stream_answer(question, chunks))
-            if check_answer(case, answer):
-                status = "PASS"
-                correct += 1
-        except Exception as error:
-            status, answer = "ERROR", f"{type(error).__name__}: {error}"
-            errors += 1
-        times.append(time.perf_counter() - start)
+        start, WAITED[0] = time.perf_counter(), 0.0
+        case["chunks"] = with_retries(
+            lambda: base.retrieve(case["question"], resume if case["set"] == "resume" else None), "search"
+        )
+        case["search_seconds"] = time.perf_counter() - start - WAITED[0]
 
-        hit = case.get("unanswerable") or any(p in case["pages"] for p in pages)
-        if not case.get("unanswerable"):
-            searchable += 1
-            found += hit
-        print(f"{status:5} {times[-1]:5.1f}s  {question}")
-        if status != "PASS" or not hit:
-            print(f"      pages found: {pages}  answer: {answer[:300]!r}")
-        time.sleep(PAUSE_SECONDS)
+    if args.models == "live":
+        configs = [("live setup", settings.chat_models)]
+    else:
+        names = settings.chat_models if args.models == "each" else tuple(args.models.split(","))
+        configs = [(name, (name,)) for name in names]
+
+    judge = None
+    if args.judge:
+        judge = make_judge(
+            ChatOpenAI(model=JUDGE_MODEL, base_url=settings.nvidia_base_url,
+                       api_key=settings.nvidia_api_key, temperature=0, timeout=120, max_retries=1)
+        )
+
+    report = []
+    for label, models in configs:
+        print(f"\n##### {label}")
+        pipeline = RagPipeline(dataclasses.replace(settings, chat_models=models), store)
+        rows = []
+        for case in cases:
+            row = {
+                "question": case["question"], "set": case["set"],
+                "unanswerable": bool(case.get("unanswerable")),
+                "pages_expected": case.get("pages", []),
+                "pages_found": [c.page for c in case["chunks"]],
+            }
+            row["search_hit"] = row["unanswerable"] or any(p in row["pages_expected"] for p in row["pages_found"])
+            start, WAITED[0] = time.perf_counter(), 0.0
+            try:
+                row["answer"] = with_retries(
+                    lambda: "".join(pipeline.stream_answer(case["question"], case["chunks"])), "answer"
+                )
+                row["correct"] = check_answer(case, row["answer"])
+            except Exception as error:
+                row.update(answer="", correct=False, error=f"{type(error).__name__}: {str(error)[:200]}")
+            row["seconds"] = round(case["search_seconds"] + time.perf_counter() - start - WAITED[0], 1)
+
+            if judge and row["answer"] and not refused(row["answer"]):
+                time.sleep(args.pause)
+                try:
+                    row["claims"] = with_retries(
+                        lambda: judge(format_sources(case["chunks"]), row["answer"]), "judge"
+                    )
+                    row["grounded"] = all(c["supported"] for c in row["claims"])
+                except Exception as error:
+                    row["judge_error"] = f"{type(error).__name__}: {str(error)[:200]}"
+            rows.append(row)
+
+            mark = "PASS" if row["correct"] else ("ERROR" if row.get("error") else "FAIL")
+            if row.get("grounded") is False:
+                mark += " +UNSUPPORTED"
+            print(f"{mark:18} {row['seconds']:5.1f}s  [{case['set']}] {case['question']}")
+            if mark != "PASS":
+                print(f"      pages {row['pages_found']}  answer: {(row.get('error') or row['answer'])[:250]!r}")
+                for c in row.get("claims") or []:
+                    if not c["supported"]:
+                        print(f"      unsupported: {c['claim'][:200]}")
+            time.sleep(args.pause)
+
+        summary = summarize(rows)
+        report.append({"model": label, "summary": summary, "rows": rows})
+        s = summary
+        print(f"Correct {s['correct']}/{s['questions']} · right page {s['search_hit']}/{s['answerable']} · "
+              f"refused right {s['refused_ok']}/{s['unanswerable']} · grounded {s['grounded']}/{s['judged']} · "
+              f"citations ok {s['citations_ok']}/{s['citations']} · errors {s['errors']} · "
+              f"median {s['median_seconds']:.1f}s")
     store.close()
 
-    print(f"\nModels: {', '.join(settings.chat_models)}")
-    print(f"Search: {found}/{searchable} questions found a page with the answer")
-    print(f"Answers: {correct}/{len(cases)} correct, {errors} errors")
-    print(f"Time: median {sorted(times)[len(times) // 2]:.1f}s, slowest {max(times):.1f}s")
-    return 0 if correct / len(cases) >= PASS_MARK else 1
+    if args.save:
+        sets = {}
+        for case in cases:
+            entry = sets.setdefault(case["set"], {"count": 0, "unanswerable": 0})
+            entry["count"] += 1
+            entry["unanswerable"] += bool(case.get("unanswerable"))
+        args.save.parent.mkdir(parents=True, exist_ok=True)
+        args.save.write_text(json.dumps({
+            "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "embedding_model": settings.embedding_model,
+            "top_k": settings.top_k,
+            "judge_model": JUDGE_MODEL if judge else None,
+            "live_chain": list(settings.chat_models),
+            "sets": sets,
+            "spot_check": None,
+            "models": report,
+        }, indent=1, ensure_ascii=False), encoding="utf-8")
+        print(f"\nSaved {args.save}")
+
+    worst = min(r["summary"]["correct"] / r["summary"]["questions"] for r in report)
+    return 0 if worst >= PASS_MARK else 1
 
 
 if __name__ == "__main__":
