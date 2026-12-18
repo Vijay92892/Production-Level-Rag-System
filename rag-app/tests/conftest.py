@@ -12,6 +12,9 @@ from rag.db import Store
 from rag.pipeline import RagPipeline
 
 
+JUDGE_REPLY = '{"claims": [{"claim": "The router is fast", "supported": true, "citation_ok": true}]}'
+
+
 class FakeEmbeddings(Embeddings):
     """Counts words into 64 buckets: texts that share words get similar vectors."""
 
@@ -63,4 +66,5 @@ def store(database_url):
 @pytest.fixture
 def pipeline(settings, store):
     llm = FakeListChatModel(responses=["The router is fast [1]."])
-    return RagPipeline(settings, store, embeddings=FakeEmbeddings(), llm=llm)
+    judge = FakeListChatModel(responses=[JUDGE_REPLY])
+    return RagPipeline(settings, store, embeddings=FakeEmbeddings(), llm=llm, judge_llm=judge)

@@ -6,6 +6,8 @@ from pathlib import Path
 
 import streamlit as st
 
+st.set_page_config(layout="centered")
+
 RESULTS = Path(os.getenv("EVAL_RESULTS", Path(__file__).resolve().parent.parent / "evals" / "results" / "latest.json"))
 ROLES = ["Main model", "Backup 1", "Backup 2"]
 

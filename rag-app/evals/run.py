@@ -12,7 +12,6 @@ searched in memory exactly like a visitor's uploaded PDF.
 import argparse
 import dataclasses
 import json
-import os
 import re
 import statistics
 import sys
@@ -22,7 +21,7 @@ from pathlib import Path
 
 from langchain_openai import ChatOpenAI
 
-from evals.judge import make_judge
+from rag.judge import make_judge
 from rag.config import load_settings
 from rag.db import Store
 from rag.pipeline import NO_ANSWER, RagPipeline, format_sources
@@ -30,9 +29,8 @@ from rag.upload import build_store, read_upload
 
 HERE = Path(__file__).parent
 PASS_MARK = 0.9
-# A different company's model from the ones being tested. It caught a planted made-up claim and
-# a wrong citation in a trial, as did the other judges tried. Hosted models get retired, so it can be changed.
-JUDGE_MODEL = os.getenv("EVAL_JUDGE_MODEL", "qwen/qwen4-35b-a3b")
+# A different company's model from the ones being tested (JUDGE_MODEL, see rag/config.py). It caught a
+# planted made-up claim and a wrong citation in a trial, as did the other judges tried.
 SAYS_NOT_IN_DOCS = re.compile(
     r"\b(don'?t|doesn'?t|do not|does not|no)\b.{0,60}\b(mention|say|specify|state|include|contain|"
     r"provide|list|information|details?)\b",
@@ -149,7 +147,7 @@ def main() -> int:
     judge = None
     if args.judge:
         judge = make_judge(
-            ChatOpenAI(model=JUDGE_MODEL, base_url=settings.nvidia_base_url,
+            ChatOpenAI(model=settings.judge_model, base_url=settings.nvidia_base_url,
                        api_key=settings.nvidia_api_key, temperature=0, timeout=120, max_retries=1)
         )
 
@@ -218,7 +216,7 @@ def main() -> int:
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "embedding_model": settings.embedding_model,
             "top_k": settings.top_k,
-            "judge_model": JUDGE_MODEL if judge else None,
+            "judge_model": settings.judge_model if judge else None,
             "live_chain": list(settings.chat_models),
             "sets": sets,
             "spot_check": None,

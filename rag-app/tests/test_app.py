@@ -146,3 +146,36 @@ def test_upload_limit_per_visit(app):
     for number in range(3):
         assert not upload(app, name=f"{number}.pdf").error
     assert "upload limit" in upload(app, name="4.pdf").error[0].value
+
+
+def metric(app, label):
+    return next(m.value for m in app.metric if m.label == label)
+
+
+def test_each_answer_is_checked_next_to_it(app, with_document):
+    ask(app.run())
+    assert app.session_state.turns[0]["check"][0]["supported"] is True
+    assert (metric(app, "Supported"), metric(app, "Citations")) == ("1/1", "1/1")
+    app.run()  # the check is kept, not run again
+    assert metric(app, "Supported") == "1/1" and not app.exception
+
+
+def test_a_failed_check_keeps_the_answer(app, with_document, pipeline, monkeypatch):
+    def fail(*_):
+        raise RuntimeError("judge is down")
+
+    monkeypatch.setattr(pipeline, "check_answer", fail)
+    ask(app.run())
+    assert any("The router is fast [1]." in m.value for m in app.markdown)
+    assert any("Couldn't check" in c.value for c in app.caption)
+    assert not app.error and not app.exception
+
+
+def test_refusals_are_not_sent_to_the_judge(app, with_document, pipeline, monkeypatch):
+    from rag.pipeline import NO_ANSWER
+
+    calls = []
+    monkeypatch.setattr(pipeline, "stream_answer", lambda *_: iter([NO_ANSWER]))
+    monkeypatch.setattr(pipeline, "check_answer", lambda *args: calls.append(args) or [])
+    ask(app.run())
+    assert calls == [] and any("no claims to check" in c.value for c in app.caption)

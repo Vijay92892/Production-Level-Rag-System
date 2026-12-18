@@ -1,7 +1,8 @@
 # Ask the docs
 
 A chat app that answers questions from your documents and shows the page each answer came from.
-If the documents don't contain the answer, it says so. Visitors can also upload their own PDF.
+If the documents don't contain the answer, it says so. A second AI model checks each answer, and the
+result is shown next to it. Visitors can also upload their own PDF.
 
 **How it works:** files are split into chunks and stored in Postgres with embeddings. Each question
 runs a hybrid search (meaning + exact keywords), and a language model answers from the best five chunks.
@@ -9,15 +10,16 @@ runs a hybrid search (meaning + exact keywords), and a language model answers fr
 | File | Job |
 |---|---|
 | `streamlit_app.py` | Entry point: settings, code reloading, page menu |
-| `app_pages/chat.py` | Chat page |
+| `app_pages/chat.py` | Chat page, with each answer's check beside it |
 | `app_pages/evaluation.py` | Evaluation page: shows the latest saved test results |
 | `ingest.py` | Adds, updates and deletes documents |
 | `rag/documents.py` | Reads, cleans and splits files |
 | `rag/db.py` | Storage, hybrid search, daily question limit |
 | `rag/pipeline.py` | Search, prompt, answer, sources |
+| `rag/judge.py` | The AI judge: checks each claim and citation against the sources |
 | `rag/upload.py` | A visitor's own PDF, kept in memory for that visit only |
 | `rag/config.py` | Settings |
-| `evals/` | Question sets, AI judge and test runner; results in `evals/results/latest.json` |
+| `evals/` | Question sets and test runner; results in `evals/results/latest.json` |
 | `tests/` | Automated tests (free and offline) |
 
 ## Run it locally
@@ -47,7 +49,7 @@ uv run python -m evals.run --models each --judge --save evals/results/latest.jso
 ```
 
 It answers 35 questions with every model and checks each answer with an AI judge
-(`EVAL_JUDGE_MODEL`, a different model from the ones tested). Expect it to take a while on the free API.
+(`JUDGE_MODEL`, a different model from the ones tested). Expect it to take a while on the free API.
 
 ## Deploy for free on Streamlit Community Cloud
 
@@ -66,8 +68,9 @@ It answers 35 questions with every model and checks each answer with an AI judge
 - Anyone who can open the app can read parts of every document added with `ingest.py`. Only add public ones.
 - PDFs uploaded on the page are visible to that visitor only and are never saved, but their text is sent
   to the AI provider. Limits: 5 MB, 50 pages, 3 uploads per visit (see `rag/config.py`).
+- Each question makes one extra API call to check the answer (`JUDGE_MODEL`). Refusals are not checked.
 - `DAILY_QUESTION_LIMIT` caps total use across all visitors. The per-visit limit resets on page refresh.
-- Hosted models get retired. If answers stop working, update `CHAT_MODELS`. If you change
+- Hosted models get retired. If answers stop working, update `CHAT_MODELS`; if checks stop working, update `JUDGE_MODEL`. If you change
   `EMBEDDING_MODEL`, re-embed everything with `uv run ingest.py --reset <files>`.
 - After a push to `main`, the live app picks up new code by itself on the next page load.
 - Free hosting sleeps when idle, so the first visit after a quiet period is slow.

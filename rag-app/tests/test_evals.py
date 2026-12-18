@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from evals.judge import parse_verdict
+from rag.judge import parse_verdict
 from evals.run import check_answer, load_cases, summarize
 
 

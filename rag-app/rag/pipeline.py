@@ -11,6 +11,7 @@ from langchain_openai import ChatOpenAI
 
 from rag.config import Settings
 from rag.db import Chunk, Store
+from rag.judge import make_judge
 
 # The library warns about embedding models newer than its built-in list. They work fine.
 warnings.filterwarnings("ignore", message=".*type is unknown and inference may fail.*")
@@ -61,7 +62,7 @@ def cited_sources(answer: str, chunks: Sequence[Chunk]) -> list[tuple[int, Chunk
 
 
 class RagPipeline:
-    def __init__(self, settings: Settings, store: Store, embeddings=None, llm=None):
+    def __init__(self, settings: Settings, store: Store, embeddings=None, llm=None, judge_llm=None):
         self.settings = settings
         self.store = store
         self.embeddings = embeddings or NVIDIAEmbeddings(
@@ -85,6 +86,17 @@ class RagPipeline:
             llm = first.with_fallbacks(backups) if backups else first
         self._answer = ANSWER_PROMPT | llm | StrOutputParser()
         self._rewrite = REWRITE_PROMPT | llm | StrOutputParser()
+        self._judge = make_judge(
+            judge_llm
+            or ChatOpenAI(
+                model=settings.judge_model,
+                base_url=settings.nvidia_base_url,
+                api_key=settings.nvidia_api_key,
+                temperature=0,
+                timeout=45,
+                max_retries=1,
+            )
+        )
 
     def standalone_question(self, question: str, history: Sequence[tuple[str, str]]) -> str:
         """Make follow-ups like 'how do I install it?' searchable."""
@@ -105,6 +117,10 @@ class RagPipeline:
             yield NO_ANSWER
             return
         yield from self._answer.stream({"question": question, "sources": format_sources(chunks)})
+
+    def check_answer(self, answer: str, chunks: Sequence[Chunk]) -> list[dict]:
+        """Ask the judge model whether each claim in the answer is backed by the sources it saw."""
+        return self._judge(format_sources(chunks), answer)
 
     def answer(self, question: str) -> tuple[str, list[Chunk]]:
         chunks = self.retrieve(question)

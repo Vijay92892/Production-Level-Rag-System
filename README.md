@@ -1,19 +1,22 @@
 # Ask the docs: a RAG chat app with tested answers
 
 A chat app that answers questions from PDF documents, cites the page each fact came from, and says
-"I couldn't find that" instead of guessing. Visitors can also upload their own PDF and ask about it.
+"I couldn't find that" instead of guessing. A second AI model checks every answer against its sources,
+and the result is shown next to the answer. Visitors can also upload their own PDF and ask about it.
 
 **Live demo: https://appuction-level-rag-system-dekkcdqf4povz2d59ostud.streamlit.app**
 
 > The app runs on a free plan and sleeps when no one has used it for a while. If you see
 > "This app has gone to sleep", click the button to wake it. It takes about a minute.
 
-![Chat page answering "What is RAG?" with numbered citations and the source page](docs/images/chat.png)
+![Chat page: the answer to "What is RAG?" on the left, and its check on the right showing 4 of 4 claims supported and 3 of 3 citations right](docs/images/chat.png)
 
 ## What it does
 
 - **Answers only from the documents.** Every fact is cited as `[1]`, `[2]`, and the sources panel
   shows the document and page number for each one.
+- **Checks every answer live.** Next to each answer, a second AI model from a different company lists the
+  answer's claims and marks whether the sources support each one and whether its citation is right.
 - **Refuses when the answer isn't there.** Questions the documents can't answer get a clear
   "I couldn't find that in the documents" instead of a made-up reply.
 - **Lets visitors upload their own PDF.** The file is searched in memory for that visit only
@@ -33,6 +36,8 @@ flowchart LR
     H --> P["Top 5 chunks<br/>with page numbers"]
     P --> L["LLM answers with citations<br/>(falls back to backup models)"]
     L --> A[Answer + sources]
+    L --> J["Judge model checks<br/>each claim and citation"]
+    J --> C[Check shown beside the answer]
 ```
 
 1. **Ingest.** PDFs are cleaned, split into overlapping chunks that keep their page numbers, embedded,
@@ -42,10 +47,12 @@ flowchart LR
    two rankings, so neither score needs tuning against the other.
 3. **Answer.** The model sees only the top five chunks and must cite them. The app shows only the
    sources the answer actually cited.
+4. **Check.** A judge model gets the same chunks and the answer, splits the answer into claims, and
+   returns JSON saying whether each claim is supported and correctly cited. Refusals are not sent to it.
 
 ## Evaluation
 
-The app is tested on 35 questions, and every answer is checked by a separate AI judge. The results are
+Besides the live check on each answer, the app is tested on a fixed set of 35 questions, using the same AI judge. The results are
 saved in the repository and shown on the live site's
 [Evaluation page](https://appuction-level-rag-system-dekkcdqf4povz2d59ostud.streamlit.app/evaluation).
 
@@ -93,7 +100,9 @@ citations. Search found the right page for every answerable question.
 - **Clean PDF text:** broken characters and icon-font bullets are repaired before embedding.
 - **Smooth deploys:** after a push to `main`, the running app loads the new code on the next page load,
   without a manual restart.
-- **Two kinds of tests:** 61 automated tests check the code offline; the evaluation run checks answer
+- **The live check never blocks the answer:** it runs after the answer is shown. If the judge fails or the
+  visitor asks again before it finishes, the answer stays and the card says it wasn't checked.
+- **Two kinds of tests:** 64 automated tests check the code offline; the evaluation run checks answer
   quality against the real models.
 
 ## Repository layout

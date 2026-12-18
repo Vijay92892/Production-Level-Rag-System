@@ -12,8 +12,10 @@ import rag
 
 from rag.config import ConfigError, load_settings
 from rag.db import Store
-from rag.pipeline import RagPipeline, cited_sources
+from rag.pipeline import NO_ANSWER, RagPipeline, cited_sources
 from rag.upload import MemoryStore, UploadError, build_store, read_upload
+
+st.set_page_config(layout="wide")
 
 log = logging.getLogger("rag_app")
 if not log.handlers:
@@ -55,6 +57,72 @@ def show_sources(sources) -> None:
         for number, chunk in sources:
             st.markdown(f"**[{number}]** {chunk.document}, page {chunk.page}")
             st.code(chunk.content, language=None, wrap_lines=True)
+
+
+def refused(answer: str) -> bool:
+    return NO_ANSWER.lower() in answer.lower()
+
+
+def show_check(turn: dict) -> None:
+    """The panel next to an answer: what an independent AI judge found, plus search and speed."""
+    with st.container(border=True):
+        st.markdown("**Answer check**")
+        check = turn.get("check")
+        claims = check if isinstance(check, list) else []
+        cited = [c for c in claims if c["citation_ok"] is not None]
+        supported = sum(c["supported"] for c in claims)
+        right = sum(c["citation_ok"] is True for c in cited)
+
+        if refused(turn["answer"]):
+            st.badge("Said it couldn't find this", icon=":material/block:", color="gray")
+            st.caption("There are no claims to check. Refusing is right when the documents don't have the answer.")
+        elif check is None:
+            st.caption("Not checked: a new question came in before the check finished.")
+        elif check == "error":
+            st.caption("Couldn't check this answer right now. The free AI service may be busy.")
+        elif not claims:
+            st.caption("The judge found no factual claims to check.")
+        elif supported == len(claims):
+            st.badge("Supported by the sources", icon=":material/check_circle:", color="green")
+        elif supported:
+            st.badge("Partly supported", icon=":material/warning:", color="orange")
+        else:
+            st.badge("Not supported by the sources", icon=":material/cancel:", color="red")
+
+        # A row that stays a row on phones, unlike st.columns.
+        with st.container(horizontal=True, wrap=False, gap="medium"):
+            st.metric("Supported", f"{supported}/{len(claims)}" if claims else "–",
+                      help="Claims in the answer that the sources back up")
+            st.metric("Citations", f"{right}/{len(cited)}" if cited else "–",
+                      help="Citations that point to a source which supports the claim")
+            st.metric("Time", f"{turn['seconds']:.1f}s" if turn.get("seconds") else "–",
+                      help="Seconds until the full answer was shown")
+
+        if claims:
+            with st.expander("What the judge checked"):
+                for claim in claims:
+                    mark = ":green[:material/check:]" if claim["supported"] else ":red[:material/close:]"
+                    note = {False: " :red[(wrong citation)]", None: " :gray[(no citation)]"}.get(claim["citation_ok"], "")
+                    st.markdown(f"{mark} {claim['claim']}{note}")
+
+        pages = ", ".join(f"{chunk.document} p.{chunk.page}" for _, chunk in turn["sources"])
+        found = turn.get("found")
+        st.caption(
+            (f"Search found {found} passages; the answer cited {len(turn['sources'])}"
+             + (f" ({pages})." if pages else ".") if found is not None else "")
+            + (f" First words after {turn['first_seconds']:.1f}s." if turn.get("first_seconds") else "")
+        )
+
+
+def show_turn(turn: dict) -> None:
+    left, right = st.columns([3, 2], gap="large")
+    with left:
+        st.chat_message("user").write(turn["question"])
+        with st.chat_message("assistant"):
+            st.markdown(turn["answer"])
+            show_sources(turn["sources"])
+    with right:
+        show_check(turn)
 
 
 def load_upload(file) -> MemoryStore | None:
@@ -108,7 +176,8 @@ st.session_state.setdefault("uploaded", 0)
 st.session_state.setdefault("upload", None)
 st.session_state.setdefault("source", None)
 
-st.title("Ask the docs")
+left, right = st.columns([3, 2], gap="large")
+left.title("Ask the docs")
 
 with st.sidebar:
     st.subheader("Your PDF")
@@ -138,28 +207,38 @@ if source != st.session_state.source:
     st.session_state.source = source
     st.session_state.turns = []
 
-if own_pdf:
-    st.caption("Answers come only from your PDF, with page numbers. Remove it to go back.")
-elif file is not None:
-    st.info("Your PDF couldn't be used. See the message in the side panel.")
-    st.stop()
-elif documents:
-    st.caption("Answers come only from the documents in the side panel. You can also upload your own PDF there.")
-else:
-    st.info("No documents have been added yet. Upload a PDF in the side panel to start.")
-    st.stop()
+with left:
+    if own_pdf:
+        st.caption("Answers come only from your PDF, with page numbers. Remove it to go back.")
+    elif file is not None:
+        st.info("Your PDF couldn't be used. See the message in the side panel.")
+        st.stop()
+    elif documents:
+        st.caption("Answers come only from the documents in the side panel. You can also upload your own PDF there.")
+    else:
+        st.info("No documents have been added yet. Upload a PDF in the side panel to start.")
+        st.stop()
 
 for turn in st.session_state.turns:
-    st.chat_message("user").write(turn["question"])
-    with st.chat_message("assistant"):
-        st.markdown(turn["answer"])
-        show_sources(turn["sources"])
+    show_turn(turn)
 
 question = st.chat_input("Ask a question", max_chars=settings.max_question_chars)
+with right:
+    if not st.session_state.turns and not question:
+        with st.container(border=True):
+            st.markdown("**Answer check**")
+            st.caption("Ask a question and its check appears here: how many claims the sources support, "
+                       "whether each citation points to the right source, and how long the answer took.")
+    st.caption(
+        f"Every answer is checked by a second AI model (`{settings.judge_model.split('/')[-1]}`, from a "
+        "different company). It can be wrong too: the Evaluation page shows how often."
+    )
+
 if question and question.strip():
     question = question.strip()
-    st.chat_message("user").write(question)
-    with st.chat_message("assistant"):
+    left, right = st.columns([3, 2], gap="large")
+    left.chat_message("user").write(question)
+    with left.chat_message("assistant"):
         start = time.perf_counter()
         try:
             if st.session_state.asked >= settings.session_question_limit:
@@ -180,19 +259,41 @@ if question and question.strip():
                 first = next((w for w in words if w.strip()), None)
                 if first is None:
                     raise RuntimeError("empty answer")
+            first_seconds = time.perf_counter() - start
             answer = st.write_stream(chain([first], words))
         except Exception as error:
             log_event("question_failed", error=type(error).__name__)
             st.error("Something went wrong while answering. Please try again in a minute.")
-        else:
-            sources = cited_sources(answer, chunks)
-            show_sources(sources)
-            st.session_state.turns.append(
-                {"question": question, "answer": answer, "sources": sources}
-            )
-            log_event(
-                "question_answered",
-                seconds=round(time.perf_counter() - start, 1),
-                chunks=len(chunks),
-                cited=len(sources),
-            )
+            st.stop()
+        sources = cited_sources(answer, chunks)
+        show_sources(sources)
+
+    turn = {
+        "question": question,
+        "answer": answer,
+        "sources": sources,
+        "found": len(chunks),
+        "first_seconds": first_seconds,
+        "seconds": time.perf_counter() - start,
+        "check": None,
+    }
+    # Saved before checking, so a new question that interrupts the check doesn't lose the answer.
+    st.session_state.turns.append(turn)
+    log_event("question_answered", seconds=round(turn["seconds"], 1), chunks=len(chunks), cited=len(sources))
+
+    with right:
+        if not refused(answer):
+            with st.spinner("Checking the answer..."):
+                check_start = time.perf_counter()
+                try:
+                    turn["check"] = pipeline.check_answer(answer, chunks)
+                    log_event(
+                        "answer_checked",
+                        seconds=round(time.perf_counter() - check_start, 1),
+                        claims=len(turn["check"]),
+                        supported=sum(c["supported"] for c in turn["check"]),
+                    )
+                except Exception as error:
+                    log_event("check_failed", error=type(error).__name__)
+                    turn["check"] = "error"
+        show_check(turn)
