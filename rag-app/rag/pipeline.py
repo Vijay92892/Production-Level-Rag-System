@@ -1,6 +1,5 @@
 """The RAG pipeline: question -> search -> answer with sources."""
 
-import logging
 import re
 import time
 import warnings
@@ -13,6 +12,7 @@ from langchain_openai import ChatOpenAI
 
 from rag.config import Settings
 from rag.db import Chunk, Store
+from rag.events import EventLog
 from rag.judge import JUDGE_PROMPT, make_judge
 
 # The library warns about embedding models newer than its built-in list. They work fine.
@@ -109,6 +109,8 @@ class ModelRouter:
         self.models = list(models)  # (name, chat model) pairs, best first
         self.cooldown = cooldown
         self.failed_at: dict[str, float] = {}
+        # Called as on_failure(name, error, partway) whenever a model fails, for monitoring.
+        self.on_failure = None
 
     def order(self) -> list:
         now = time.monotonic()
@@ -157,6 +159,8 @@ class ModelRouter:
             except Exception as e:
                 self._result(name, False)
                 error = e
+                if self.on_failure is not None:
+                    self.on_failure(name, e, shown)
                 if shown:
                     if used is not None:
                         used["restarts"] = used.get("restarts", 0) + 1
@@ -249,6 +253,9 @@ class RagPipeline:
             models = [(settings.chat_models[0], llm)]
         self.router = ModelRouter(models)
         self.embedding_health = EmbeddingHealth()
+        # Logs events. The live app swaps in one that also saves them for the Health page.
+        self.events = EventLog()
+        self.router.on_failure = self._model_failed("answer")
         if judge_llm is None:
             judges = [
                 (
@@ -267,6 +274,13 @@ class RagPipeline:
         else:
             judges = [(settings.judge_models[0], judge_llm)]
         self.judge_router = ModelRouter(judges)
+        self.judge_router.on_failure = self._model_failed("judge")
+
+    def _model_failed(self, role: str):
+        def record(name: str, error: Exception, partway: bool) -> None:
+            self.events("model_failed", model=name, role=role, error=type(error).__name__, partway=partway)
+
+        return record
 
     def standalone_question(self, question: str, history: Sequence[tuple[str, str]]) -> str:
         """Make follow-ups like 'how do I install it?' searchable."""
@@ -286,7 +300,7 @@ class RagPipeline:
         try:
             result = call()
         except Exception as error:
-            logging.getLogger("rag_app").warning("embedding failed, keyword search only: %s", type(error).__name__)
+            self.events("embedding_failed", error=type(error).__name__)
             self.embedding_health.failed()
             return None
         self.embedding_health.ok()

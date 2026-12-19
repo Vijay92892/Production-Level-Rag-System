@@ -1,9 +1,7 @@
 """The chat page. All RAG logic lives in the rag/ package."""
 
-import json
 import logging
 import time
-from datetime import datetime, timezone
 from itertools import chain
 
 import streamlit as st
@@ -12,6 +10,7 @@ import rag
 
 from rag.config import ConfigError, load_settings
 from rag.db import Store
+from rag.events import EventLog
 from rag.pipeline import NO_ANSWER, RESTART, NoModelLeft, RagPipeline, cited_sources, small_talk
 from rag.upload import MemoryStore, UploadError, read_upload
 
@@ -25,11 +24,9 @@ if not log.handlers:
     log.setLevel(logging.INFO)
     log.propagate = False
 
-
-def log_event(event: str, **data) -> None:
-    """One JSON line per event. Questions are not logged, because visitors may type private things."""
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    log.info(json.dumps({"time": now, "event": event, **data}))
+# One JSON log line per event. Once the app has started, events are also saved for the Health
+# page. Never pass questions or document text: visitors may type or upload private things.
+log_event = EventLog()
 
 
 @st.cache_resource(show_spinner="Starting up...", max_entries=1)
@@ -39,7 +36,9 @@ def get_pipeline(version: str) -> RagPipeline:
     try:
         store.create_schema()
         store.check_embedding_model(settings.embedding_model)
-        return RagPipeline(settings, store)
+        pipeline = RagPipeline(settings, store)
+        pipeline.events = EventLog(store)
+        return pipeline
     except Exception:
         store.close()
         raise
@@ -180,7 +179,8 @@ def load_upload(file, slot) -> MemoryStore | None:
                 # None while the embedding service is down: the PDF is then searched by keywords.
                 upload["store"] = MemoryStore(chunks, pipeline.embed_chunks(chunks))
             log_event(
-                "upload_ready", chunks=len(chunks), seconds=round(time.perf_counter() - start, 1)
+                "upload_ready", seconds=round(time.perf_counter() - start, 1), chunks=len(chunks),
+                keyword_only=upload["store"].keyword_only,
             )
         except UploadError as error:
             upload["problem"] = str(error)
@@ -200,6 +200,7 @@ def load_upload(file, slot) -> MemoryStore | None:
 
 try:
     pipeline = get_pipeline(rag.loaded_version)
+    log_event = pipeline.events
     documents = get_documents()
 except Exception as error:
     # Visitors get a short message. The details go to the private logs.
@@ -350,7 +351,17 @@ elif question and question.strip():
     }
     # Saved before checking, so a new question that interrupts the check doesn't lose the answer.
     st.session_state.turns.append(turn)
-    log_event("question_answered", seconds=round(turn["seconds"], 1), chunks=len(chunks), cited=len(sources))
+    log_event(
+        "question_answered",
+        model=turn["model"],
+        seconds=round(turn["seconds"], 1),
+        first_seconds=round(first_seconds, 1),
+        chunks=len(chunks),
+        cited=len(sources),
+        refused=refused(answer),
+        keyword_only=turn["keyword_only"],
+        restarts=turn["restarts"],
+    )
 
     with right:
         if not refused(answer):
@@ -362,11 +373,11 @@ elif question and question.strip():
                     turn["judge"] = judge_used.get("model")
                     log_event(
                         "answer_checked",
+                        model=turn["judge"],
                         seconds=round(time.perf_counter() - check_start, 1),
                         claims=len(turn["check"]),
                         supported=sum(c["supported"] for c in turn["check"]),
                         answer_model=turn["model"],
-                        judge_model=turn["judge"],
                     )
                 except NoModelLeft:
                     log_event("check_skipped", reason="no_independent_judge", answer_model=turn["model"])

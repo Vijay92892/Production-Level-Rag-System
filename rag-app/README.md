@@ -12,11 +12,14 @@ runs a hybrid search (meaning + exact keywords), and a language model answers fr
 | `streamlit_app.py` | Entry point: settings, code reloading, page menu |
 | `app_pages/chat.py` | Chat page, with each answer's check beside it |
 | `app_pages/evaluation.py` | Evaluation page: shows the latest saved test results |
+| `app_pages/health.py` | Health page: live answers, speed, hand-overs and failures |
 | `ingest.py` | Adds, updates and deletes documents |
 | `rag/documents.py` | Reads, cleans and splits files |
-| `rag/db.py` | Storage, hybrid search, daily question limit |
+| `rag/db.py` | Storage, hybrid search, daily question limit, saved events |
 | `rag/pipeline.py` | Search, prompt, answer, sources |
 | `rag/judge.py` | The AI judge: checks each claim and citation against the sources |
+| `rag/metrics.py` | Search quality: hit rate, recall and MRR |
+| `rag/events.py` | Event log lines, also saved for the Health page (no private text) |
 | `rag/upload.py` | A visitor's own PDF, kept in memory for that visit only |
 | `rag/config.py` | Settings |
 | `evals/` | Question sets and test runner; results in `evals/results/latest.json` |

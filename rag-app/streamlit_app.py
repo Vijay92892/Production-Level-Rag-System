@@ -41,5 +41,6 @@ st.navigation(
     [
         st.Page(APP_DIR / "app_pages" / "chat.py", title="Ask the docs", icon=":material/chat:", default=True),
         st.Page(APP_DIR / "app_pages" / "evaluation.py", title="Evaluation", icon=":material/fact_check:"),
+        st.Page(APP_DIR / "app_pages" / "health.py", title="Health", icon=":material/monitor_heart:"),
     ]
 ).run()

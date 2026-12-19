@@ -59,6 +59,7 @@ def store(database_url):
     store.delete_all_documents()
     with store.pool.connection() as conn:
         conn.execute("DELETE FROM rag_usage")
+        conn.execute("DELETE FROM rag_events")
     yield store
     store.close()
 

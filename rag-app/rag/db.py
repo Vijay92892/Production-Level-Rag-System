@@ -1,11 +1,13 @@
-"""Postgres storage: documents, chunks, hybrid search and the daily question limit.
+"""Postgres storage: documents, chunks, hybrid search, the daily question limit and app events.
 
 Works with any Postgres that has pgvector (Neon, Supabase, local).
 """
 
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 from rag.config import ConfigError
@@ -42,7 +44,20 @@ CREATE TABLE IF NOT EXISTS rag_usage (
     day       date PRIMARY KEY,
     questions int NOT NULL
 );
+
+-- For the Health page. No questions, answers or document text: see rag/events.py.
+CREATE TABLE IF NOT EXISTS rag_events (
+    id      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at      timestamptz NOT NULL DEFAULT now(),
+    event   text NOT NULL,
+    model   text,
+    seconds real,
+    detail  jsonb NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS rag_events_at ON rag_events (at);
 """
+
+EVENT_DAYS_KEPT = 30
 
 # Hybrid search. Vector search finds similar meaning, keyword search finds exact terms,
 # and reciprocal rank fusion (RRF) merges the two rankings without comparing raw scores.
@@ -114,6 +129,7 @@ class Store:
             kwargs={"prepare_threshold": None, "connect_timeout": 15},
             open=True,
         )
+        self._events_pruned_at: float | None = None
 
     def close(self) -> None:
         self.pool.close()
@@ -214,3 +230,59 @@ class Store:
                 (limit,),
             ).fetchone()
         return row is not None
+
+    # --- events ---
+
+    def record_event(self, event: str, model: str | None, seconds: float | None, detail: dict) -> None:
+        """Save one event. Once a day per process, delete events older than EVENT_DAYS_KEPT."""
+        prune = self._events_pruned_at is None or time.monotonic() - self._events_pruned_at > 86400
+        with self.pool.connection() as conn:
+            conn.execute(
+                "INSERT INTO rag_events (event, model, seconds, detail) VALUES (%s, %s, %s, %s)",
+                (event, model, seconds, Jsonb(detail)),
+            )
+            if prune:
+                conn.execute(
+                    "DELETE FROM rag_events WHERE at < now() - make_interval(days => %s)", (EVENT_DAYS_KEPT,)
+                )
+        if prune:
+            self._events_pruned_at = time.monotonic()
+
+    def event_summary(self, days: int) -> dict:
+        """Counts and timings for the Health page, over the last `days` days."""
+        since = "at > now() - make_interval(days => %(days)s)"
+        with self.pool.connection() as conn:
+            counts = dict(conn.execute(
+                f"SELECT event, count(*) FROM rag_events WHERE {since} GROUP BY event", {"days": days}
+            ).fetchall())
+            answers = conn.execute(
+                "SELECT model, count(*), "
+                "percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds), "
+                "percentile_cont(0.5) WITHIN GROUP (ORDER BY (detail->>'first_seconds')::real), "
+                "count(*) FILTER (WHERE (detail->>'keyword_only')::boolean), "
+                "count(*) FILTER (WHERE (detail->>'restarts')::int > 0) "
+                f"FROM rag_events WHERE event = 'question_answered' AND {since} GROUP BY model ORDER BY 2 DESC",
+                {"days": days},
+            ).fetchall()
+            failures = conn.execute(
+                "SELECT model, detail->>'role', count(*), "
+                "count(*) FILTER (WHERE (detail->>'partway')::boolean) "
+                f"FROM rag_events WHERE event = 'model_failed' AND {since} "
+                "GROUP BY 1, 2 ORDER BY 3 DESC",
+                {"days": days},
+            ).fetchall()
+            judges = conn.execute(
+                "SELECT model, count(*), percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds) "
+                f"FROM rag_events WHERE event = 'answer_checked' AND {since} GROUP BY model ORDER BY 2 DESC",
+                {"days": days},
+            ).fetchall()
+        return {
+            "counts": counts,
+            "answers": [
+                {"model": m, "answers": n, "median_seconds": s, "median_first_seconds": f,
+                 "keyword_only": k, "restarted": r}
+                for m, n, s, f, k, r in answers
+            ],
+            "failures": [{"model": m, "role": role, "failures": n, "partway": p} for m, role, n, p in failures],
+            "judges": [{"model": m, "checks": n, "median_seconds": s} for m, n, s in judges],
+        }

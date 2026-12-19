@@ -26,6 +26,8 @@ and the result is shown next to the answer. Visitors can also upload their own P
   15 seconds, the app moves to the next one, and skips the failing model for the next 5 minutes.
   The judge has backups too. If the embedding service is down, search falls back to keywords only.
 - **Publishes its own test results.** The Evaluation page shows how accurate each model is (see below).
+- **Shows how it's doing live.** The Health page shows answers, wait times, how often a backup model
+  stepped in, and failures, from real visits.
 
 ## How it works
 
@@ -125,7 +127,11 @@ why the app has no reranker: there is almost nothing left for one to improve.
   If no other judge is available, the panel says the answer wasn't checked instead of faking a check.
 - **Small talk costs nothing:** "hi", "how are you?" or "thanks" get a friendly reply with an example
   question, without searching, calling a model, or counting towards the limits.
-- **Two kinds of tests:** 100 automated tests check the code offline; the evaluation run checks answer
+- **Monitoring without private data:** key events (answers, hand-overs, model, judge and embedding
+  failures, uploads) are saved to Postgres in the background, so a slow database never delays an answer.
+  They hold event names, model names, timings and error types only, never questions or documents, and
+  are deleted after 30 days. The Health page summarises them.
+- **Two kinds of tests:** 107 automated tests check the code offline; the evaluation run checks answer
   quality against the real models.
 
 ## Repository layout
