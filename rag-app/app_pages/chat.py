@@ -12,7 +12,7 @@ import rag
 
 from rag.config import ConfigError, load_settings
 from rag.db import Store
-from rag.pipeline import NO_ANSWER, NoModelLeft, RagPipeline, cited_sources, small_talk
+from rag.pipeline import NO_ANSWER, RESTART, NoModelLeft, RagPipeline, cited_sources, small_talk
 from rag.upload import MemoryStore, UploadError, read_upload
 
 st.set_page_config(layout="wide")
@@ -126,9 +126,26 @@ def show_check(turn: dict) -> None:
              + (f" ({pages})." if pages else ".") if found is not None else "")
             + (f" First words after {turn['first_seconds']:.1f}s." if turn.get("first_seconds") else "")
             + (f" Checked by `{turn['judge'].split('/')[-1]}`." if turn.get("judge") else "")
+            + (" A model stopped partway, so a backup rewrote the whole answer." if turn.get("restarts") else "")
         )
         if turn.get("keyword_only"):
             st.caption(":orange[:material/warning:] Keyword search only: the meaning-based search service is down.")
+
+
+def write_answer(pieces, slot) -> str:
+    """Show the answer as it streams. If a model breaks partway, its text is cleared and a
+    backup model writes the whole answer again, so the visitor never keeps half an answer."""
+    text = ""
+    for piece in pieces:
+        if piece is RESTART:
+            text = ""
+            slot.caption(":material/autorenew: The model stopped partway, so a backup model is "
+                         "rewriting the answer...")
+            continue
+        text += piece
+        slot.markdown(text + " ▌")
+    slot.markdown(text)
+    return text
 
 
 def show_turn(turn: dict) -> None:
@@ -288,6 +305,7 @@ elif question and question.strip():
     left.chat_message("user").write(question)
     with left.chat_message("assistant"):
         start = time.perf_counter()
+        answer_slot = st.empty()
         try:
             if st.session_state.asked >= settings.session_question_limit:
                 st.warning("You've reached the question limit for this visit.")
@@ -305,12 +323,13 @@ elif question and question.strip():
                 used = {}
                 chunks = pipeline.retrieve(search_question, own_pdf, used)
                 words = pipeline.stream_answer(search_question, chunks, used)
-                first = next((w for w in words if w.strip()), None)
+                first = next((w for w in words if isinstance(w, str) and w.strip()), None)
                 if first is None:
                     raise RuntimeError("empty answer")
             first_seconds = time.perf_counter() - start
-            answer = st.write_stream(chain([first], words))
+            answer = write_answer(chain([first], words), answer_slot)
         except Exception as error:
+            answer_slot.empty()  # don't leave half an answer on screen
             log_event("question_failed", error=type(error).__name__)
             st.error("Something went wrong while answering. Please try again in a minute.")
             st.stop()
@@ -326,6 +345,7 @@ elif question and question.strip():
         "seconds": time.perf_counter() - start,
         "model": used.get("model"),
         "keyword_only": used.get("keyword_only", False),
+        "restarts": used.get("restarts", 0),
         "check": None,
     }
     # Saved before checking, so a new question that interrupts the check doesn't lose the answer.

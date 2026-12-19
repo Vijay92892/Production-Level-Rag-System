@@ -52,6 +52,28 @@ REWRITE_PROMPT = ChatPromptTemplate.from_messages(
 )
 
 
+class _Restart:
+    """Sent in a stream when a model broke partway: throw away the text so far, a backup
+    model is writing the whole answer again."""
+
+    def __repr__(self) -> str:
+        return "RESTART"
+
+
+RESTART = _Restart()
+
+
+def join_stream(pieces) -> str:
+    """The final text of a stream, without anything written before a RESTART."""
+    text = []
+    for piece in pieces:
+        if piece is RESTART:
+            text = []
+        else:
+            text.append(piece)
+    return "".join(text)
+
+
 class NoModelLeft(RuntimeError):
     """Every configured model was excluded, for example a judge that would check its own answer."""
 
@@ -101,21 +123,27 @@ class ModelRouter:
 
     def invoke(self, prompt, inputs: dict, used: dict | None = None, exclude: Sequence[str] = ()) -> str:
         # Streamed, so the timeout counts silence, not total time: reasoning models think for a while.
-        return "".join(self.stream(prompt, inputs, used, exclude))
+        return join_stream(self.stream(prompt, inputs, used, exclude))
 
     def stream(
         self, prompt, inputs: dict, used: dict | None = None, exclude: Sequence[str] = ()
-    ) -> Iterator[str]:
-        """Stream from the first model that starts writing. Once text is shown, there is no switching.
-        Models named in `exclude` are never used."""
+    ) -> Iterator[str | _Restart]:
+        """Stream the answer of the first model that writes one in full.
+
+        A model that fails before writing anything is skipped silently. One that breaks partway
+        is followed by RESTART and the next model's complete answer, so callers can replace the
+        broken text (join_stream does). A model only counts as healthy once its answer is finished.
+        Models named in `exclude` are never used. If `used` is given, used["model"] is the model
+        that finished, and used["restarts"] counts answers thrown away partway."""
         candidates = [m for m in self.order() if m[0] not in exclude]
         if not candidates:
             raise NoModelLeft(f"no model left after excluding {', '.join(exclude)}")
         error = None
         for name, llm in candidates:
-            words = (prompt | llm | StrOutputParser()).stream(inputs)
-            start = []
+            shown = False
             try:
+                words = (prompt | llm | StrOutputParser()).stream(inputs)
+                start = []
                 # Wait for real text: some models send an empty first piece and then stall.
                 for word in words:
                     start.append(word)
@@ -123,15 +151,20 @@ class ModelRouter:
                         break
                 else:
                     raise RuntimeError("empty answer")
+                shown = True
+                yield from start
+                yield from words
             except Exception as e:
                 self._result(name, False)
                 error = e
+                if shown:
+                    if used is not None:
+                        used["restarts"] = used.get("restarts", 0) + 1
+                    yield RESTART
                 continue
             self._result(name, True)
             if used is not None:
                 used["model"] = name
-            yield from start
-            yield from words
             return
         raise error or RuntimeError("no chat models configured")
 
@@ -279,8 +312,11 @@ class RagPipeline:
             used["keyword_only"] = embedding is None
         return store.search(question, embedding, self.settings.top_k)
 
-    def stream_answer(self, question: str, chunks: Sequence[Chunk], used: dict | None = None) -> Iterator[str]:
-        """Stream the answer. If `used` is given, the name of the model that answered is put in it."""
+    def stream_answer(
+        self, question: str, chunks: Sequence[Chunk], used: dict | None = None
+    ) -> Iterator[str | _Restart]:
+        """Stream the answer. It may contain RESTART if a model broke partway (see ModelRouter.stream).
+        If `used` is given, the name of the model that answered is put in it."""
         if not chunks:
             yield NO_ANSWER
             return
@@ -302,4 +338,4 @@ class RagPipeline:
 
     def answer(self, question: str) -> tuple[str, list[Chunk]]:
         chunks = self.retrieve(question)
-        return "".join(self.stream_answer(question, chunks)), chunks
+        return join_stream(self.stream_answer(question, chunks)), chunks

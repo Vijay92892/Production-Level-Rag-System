@@ -237,3 +237,34 @@ def test_a_model_never_checks_its_own_answer(app, with_document, pipeline):
     assert any("The router is fast [1]." in m.value for m in app.markdown)
     assert any("shouldn't check its own work" in c.value for c in app.caption)
     assert not app.error and not app.exception
+
+
+def test_a_broken_answer_is_replaced_not_kept(app, with_document, pipeline):
+    from langchain_core.language_models import FakeListChatModel
+
+    from rag.pipeline import ModelRouter
+
+    pipeline.router = ModelRouter([
+        ("fake-chat", FakeListChatModel(responses=["Half of an answer"], error_on_chunk_number=6)),
+        ("backup-chat", FakeListChatModel(responses=["The router is fast [1]."])),
+    ])
+    ask(app.run())
+    assert not app.error and not app.exception
+    shown = " ".join(m.value for m in app.markdown)
+    assert "The router is fast [1]." in shown and "Half of" not in shown
+    assert app.session_state.turns[0]["answer"] == "The router is fast [1]."
+    assert any("backup rewrote the whole answer" in c.value for c in app.caption)
+
+
+def test_when_every_model_breaks_no_half_answer_is_left(app, with_document, pipeline):
+    from langchain_core.language_models import FakeListChatModel
+
+    from rag.pipeline import ModelRouter
+
+    pipeline.router = ModelRouter([
+        ("fake-chat", FakeListChatModel(responses=["Half of an answer"], error_on_chunk_number=6)),
+    ])
+    ask(app.run())
+    assert "Something went wrong" in app.error[0].value
+    assert not any("Half of" in m.value for m in app.markdown)
+    assert app.session_state.turns == []

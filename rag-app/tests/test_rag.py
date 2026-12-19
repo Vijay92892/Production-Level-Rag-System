@@ -262,3 +262,56 @@ def test_no_check_when_the_only_judge_wrote_the_answer(pipeline):
     pipeline.judge_router = judges("x/inkling-2-mini")
     with pytest.raises(NoModelLeft):
         pipeline.check_answer("The router is fast [1].", [Chunk("a.txt", 1, "fast")], {}, "x/inkling-2-mini")
+
+
+# --- models that break partway through an answer ---
+
+
+def broken(text="Half of an answer that never ends"):
+    return FakeListChatModel(responses=[text], error_on_chunk_number=6)
+
+
+def ask_router(router, used):
+    from langchain_core.prompts import ChatPromptTemplate
+
+    return list(router.stream(ChatPromptTemplate.from_messages([("human", "q")]), {}, used))
+
+
+def test_a_model_that_breaks_partway_is_replaced_by_a_full_backup_answer():
+    from rag.pipeline import RESTART, join_stream
+
+    router = ModelRouter([("a", broken()), ("b", FakeListChatModel(responses=["Complete answer [1]."]))])
+    used = {}
+    pieces = ask_router(router, used)
+    assert RESTART in pieces and "".join(p for p in pieces if p is not RESTART).startswith("Half o")
+    assert join_stream(pieces) == "Complete answer [1]."
+    assert used == {"model": "b", "restarts": 1}
+    assert [name for name, _ in router.order()] == ["b", "a"]  # the broken model rests
+
+
+def test_each_broken_backup_is_replaced_by_the_next():
+    from rag.pipeline import join_stream
+
+    router = ModelRouter([("a", broken()), ("b", broken()), ("c", FakeListChatModel(responses=["Done."]))])
+    used = {}
+    assert join_stream(ask_router(router, used)) == "Done."
+    assert used == {"model": "c", "restarts": 2}
+
+
+def test_when_every_model_breaks_the_error_is_raised():
+    from langchain_core.language_models.fake_chat_models import FakeListChatModelError
+
+    router = ModelRouter([("a", broken()), ("b", broken())])
+    with pytest.raises(FakeListChatModelError):
+        ask_router(router, {})
+
+
+def test_the_judge_also_survives_a_judge_that_breaks_partway(pipeline):
+    from tests.conftest import JUDGE_REPLY
+
+    pipeline.judge_router = ModelRouter(
+        [("j1", broken(JUDGE_REPLY)), ("j2", FakeListChatModel(responses=[JUDGE_REPLY]))]
+    )
+    used = {}
+    assert pipeline.check_answer("The router is fast [1].", [Chunk("a.txt", 1, "fast")], used)
+    assert used["model"] == "j2"

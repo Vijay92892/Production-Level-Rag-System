@@ -22,7 +22,7 @@ from pathlib import Path
 
 from rag.config import load_settings
 from rag.db import Store
-from rag.pipeline import NO_ANSWER, RagPipeline
+from rag.pipeline import NO_ANSWER, RagPipeline, join_stream
 from rag.upload import MemoryStore, read_upload
 
 HERE = Path(__file__).parent
@@ -163,7 +163,7 @@ def main() -> int:
             used = {}
             try:
                 row["answer"] = with_retries(
-                    lambda: "".join(pipeline.stream_answer(case["question"], case["chunks"], used)), "answer"
+                    lambda: join_stream(pipeline.stream_answer(case["question"], case["chunks"], used)), "answer"
                 )
                 row["correct"] = check_answer(case, row["answer"])
             except Exception as error:

@@ -107,6 +107,8 @@ citations. Search found the right page for every answerable question.
 - **Fast hand-over between models:** NVIDIA's free models sometimes stall without replying. A shared router
   gives each model 15 seconds to start, then tries the next, and remembers which one failed, so other
   visitors don't wait for it too. The check panel shows which model answered and which one checked it.
+- **No half answers:** if a model breaks partway through an answer, its text is cleared and a backup
+  writes the whole answer again. A model only counts as healthy once it finishes an answer.
 - **Search survives an embedding outage:** if NVIDIA's embedding model is down, questions and uploaded
   PDFs are searched by keywords alone (the same full-text half of the hybrid search), and the visitor is
   told, instead of the app failing. Questions and uploads share one record of the service's health, so
@@ -115,7 +117,7 @@ citations. Search found the right page for every answerable question.
   If no other judge is available, the panel says the answer wasn't checked instead of faking a check.
 - **Small talk costs nothing:** "hi", "how are you?" or "thanks" get a friendly reply with an example
   question, without searching, calling a model, or counting towards the limits.
-- **Two kinds of tests:** 92 automated tests check the code offline; the evaluation run checks answer
+- **Two kinds of tests:** 98 automated tests check the code offline; the evaluation run checks answer
   quality against the real models.
 
 ## Repository layout
