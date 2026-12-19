@@ -12,7 +12,7 @@ import rag
 
 from rag.config import ConfigError, load_settings
 from rag.db import Store
-from rag.pipeline import NO_ANSWER, RagPipeline, cited_sources
+from rag.pipeline import NO_ANSWER, RagPipeline, cited_sources, small_talk
 from rag.upload import MemoryStore, UploadError, build_store, read_upload
 
 st.set_page_config(layout="wide")
@@ -72,6 +72,9 @@ def model_role(name: str) -> str:
 
 def show_check(turn: dict) -> None:
     """The panel next to an answer: what an independent AI judge found, plus search and speed."""
+    if turn.get("small_talk"):
+        st.caption("Nothing to check: this was small talk, so no documents were searched.")
+        return
     with st.container(border=True):
         st.markdown("**Answer check**")
         check = turn.get("check")
@@ -122,11 +125,7 @@ def show_check(turn: dict) -> None:
             + (f" Checked by `{turn['judge'].split('/')[-1]}`." if turn.get("judge") else "")
         )
         if turn.get("keyword_only"):
-            st.caption(
-                ":orange[:material/warning:] The meaning-based search service is down right now, "
-                "so this answer used keyword search only. Questions that use the document's own "
-                "words work best."
-            )
+            st.caption(":orange[:material/warning:] Keyword search only: the meaning-based search service is down.")
 
 
 def show_turn(turn: dict) -> None:
@@ -259,7 +258,27 @@ with right:
             st.caption("Ask a question and its check appears here: how many claims the sources support, "
                        "whether each citation points to the right source, and how long the answer took.")
 
-if question and question.strip():
+def small_talk_reply(kind: str) -> str:
+    topic = "your PDF" if own_pdf else "the documents in the side panel"
+    if kind == "thanks":
+        return f"You're welcome! Ask me anything else about {topic}."
+    if kind == "bye":
+        return "Bye! Come back any time."
+    example = "What is this document about?" if own_pdf else "How do I load a PDF in LangChain?"
+    return (
+        f"Hi! I answer questions using only {topic}, and show the source of every fact. "
+        f"Try asking: *{example}*"
+    )
+
+
+if question and question.strip() and small_talk(question):
+    # Answered here: no search, no model, no check, and it doesn't count towards the limits.
+    turn = {"question": question.strip(), "answer": small_talk_reply(small_talk(question)),
+            "sources": [], "small_talk": True}
+    st.session_state.turns.append(turn)
+    log_event("small_talk")
+    show_turn(turn)
+elif question and question.strip():
     question = question.strip()
     left, right = st.columns([3, 2], gap="large")
     left.chat_message("user").write(question)
@@ -276,7 +295,7 @@ if question and question.strip():
             st.session_state.asked += 1
 
             with st.spinner("Searching the documents..."):
-                history = [(t["question"], t["answer"]) for t in st.session_state.turns]
+                history = [(t["question"], t["answer"]) for t in st.session_state.turns if not t.get("small_talk")]
                 search_question = pipeline.standalone_question(question, history)
                 # The model can take a few seconds to start, so keep the spinner until it does.
                 used = {}

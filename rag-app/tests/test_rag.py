@@ -189,3 +189,19 @@ def test_search_falls_back_to_keywords_when_embeddings_are_down(pipeline, produc
         assert "SKU-7742X" in pipeline.retrieve("SKU-7742X specifications", used=used)[0].content
         assert used["keyword_only"]
     assert len(calls) == 1  # the broken service is skipped for a while, not asked every time
+
+
+@pytest.mark.parametrize(
+    ("message", "kind"),
+    [
+        ("hii", "greeting"), ("Hello!", "greeting"), ("how are you doing", "greeting"),
+        ("Hi, how are you?", "greeting"), ("What's up", "greeting"), ("ok thanks", "thanks"),
+        ("Thank you so much!", "thanks"), ("bye", "bye"),
+        ("How do I load a PDF?", None), ("hi, what is RAG?", None), ("Where does she work?", None),
+        ("thanks, and what about FAISS?", None), ("???", None), ("", None),
+    ],
+)
+def test_small_talk_is_recognised_but_questions_are_not(message, kind):
+    from rag.pipeline import small_talk
+
+    assert small_talk(message) == kind

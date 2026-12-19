@@ -110,7 +110,9 @@ citations. Search found the right page for every answerable question.
 - **Search survives an embedding outage:** if NVIDIA's embedding model is down, questions and uploaded
   PDFs are searched by keywords alone (the same full-text half of the hybrid search), and the visitor is
   told, instead of the app failing.
-- **Two kinds of tests:** 69 automated tests check the code offline; the evaluation run checks answer
+- **Small talk costs nothing:** "hi", "how are you?" or "thanks" get a friendly reply with an example
+  question, without searching, calling a model, or counting towards the limits.
+- **Two kinds of tests:** 84 automated tests check the code offline; the evaluation run checks answer
   quality against the real models.
 
 ## Repository layout

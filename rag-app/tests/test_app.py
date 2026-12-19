@@ -195,4 +195,19 @@ def test_upload_and_questions_work_when_embeddings_are_down(app, with_document, 
     ask(app, "When does the office open?")
     _, chunk = app.session_state.turns[0]["sources"][0]
     assert (chunk.document, chunk.page) == ("mine.pdf", 1)
-    assert any("keyword search only" in c.value for c in app.caption)
+    assert any("Keyword search only" in c.value for c in app.caption)
+
+
+def test_small_talk_gets_a_friendly_reply_without_using_the_api(app, with_document, pipeline, store, monkeypatch):
+    def fail(*_):
+        raise AssertionError("small talk must not search or call a model")
+
+    monkeypatch.setattr(pipeline, "retrieve", fail)
+    monkeypatch.setattr(pipeline, "check_answer", fail)
+    ask(app.run(), "how are you doing")
+    assert not app.exception and not app.error
+    assert any("Hi! I answer questions" in m.value for m in app.markdown)
+    assert any("Nothing to check" in c.value for c in app.caption)
+    assert app.session_state.asked == 0
+    with store.pool.connection() as conn:
+        assert conn.execute("SELECT count(*) FROM rag_usage").fetchone()[0] == 0

@@ -114,6 +114,28 @@ FOLLOW_UP_WORDS = re.compile(
 )
 
 
+# Messages made only of greetings and pleasantries, like "hii", "how are you doing?" or "ok thanks".
+SMALL_TALK = re.compile(
+    r"^(?:(?:hi+|hel+o+|hey+|heya|hiya|yo|hola|namaste|greetings|good (?:morning|afternoon|evening|night)"
+    r"|how are (?:you|u)(?: doing)?(?: today)?|how r u|hows it going|how is it going|whats up|wassup|sup"
+    r"|thanks?(?: you| u)?(?: so much| a lot| very much)?|thx|ty|ok+|okay|cool|nice|great|awesome"
+    r"|bye|goodbye|see (?:you|ya)|who are you|what can you do|there|bot|buddy|bro|friend)\s*)+$"
+)
+
+
+def small_talk(message: str) -> str | None:
+    """'greeting', 'thanks' or 'bye' if the message is only small talk, else None.
+    These get a friendly reply without searching or calling a model, so they cost nothing."""
+    text = " ".join(re.sub(r"[^a-z ]+", " ", message.lower().replace("'", "")).split())
+    if not text or not SMALL_TALK.match(text):
+        return None
+    if re.search(r"\b(?:thanks?|thx|ty)\b", text):
+        return "thanks"
+    if re.search(r"\b(?:bye|goodbye|see)\b", text):
+        return "bye"
+    return "greeting"
+
+
 def looks_like_follow_up(question: str) -> bool:
     """Rewriting costs an AI call, so only do it when the question may lean on the chat so far."""
     return len(question.split()) <= 3 or bool(FOLLOW_UP_WORDS.search(question))
