@@ -63,6 +63,13 @@ def refused(answer: str) -> bool:
     return NO_ANSWER.lower() in answer.lower()
 
 
+def model_role(name: str) -> str:
+    models = settings.chat_models
+    if name not in models:
+        return "model"
+    return "main model" if name == models[0] else f"backup {models.index(name)}"
+
+
 def show_check(turn: dict) -> None:
     """The panel next to an answer: what an independent AI judge found, plus search and speed."""
     with st.container(border=True):
@@ -108,7 +115,8 @@ def show_check(turn: dict) -> None:
         pages = ", ".join(f"{chunk.document} p.{chunk.page}" for _, chunk in turn["sources"])
         found = turn.get("found")
         st.caption(
-            (f"Search found {found} passages; the answer cited {len(turn['sources'])}"
+            (f"Answered by `{turn['model'].split('/')[-1]}` ({model_role(turn['model'])}). " if turn.get("model") else "")
+            + (f"Search found {found} passages; the answer cited {len(turn['sources'])}"
              + (f" ({pages})." if pages else ".") if found is not None else "")
             + (f" First words after {turn['first_seconds']:.1f}s." if turn.get("first_seconds") else "")
         )
@@ -125,7 +133,7 @@ def show_turn(turn: dict) -> None:
         show_check(turn)
 
 
-def load_upload(file) -> MemoryStore | None:
+def load_upload(file, slot) -> MemoryStore | None:
     """Prepare a visitor's PDF once, and remember the result (or the problem) for this visit."""
     if file is None:
         st.session_state.upload = None
@@ -142,7 +150,7 @@ def load_upload(file) -> MemoryStore | None:
             if not pipeline.store.use_daily_question(settings.daily_question_limit):
                 raise UploadError("The app has reached its free limit for today.")
             st.session_state.uploaded += 1
-            with st.spinner("Reading your PDF..."):
+            with slot, st.spinner("Reading your PDF..."):
                 upload["store"] = build_store(chunks, pipeline.embeddings)
             log_event(
                 "upload_ready", chunks=len(chunks), seconds=round(time.perf_counter() - start, 1)
@@ -154,7 +162,7 @@ def load_upload(file) -> MemoryStore | None:
             upload["problem"] = "Something went wrong. Please remove the file and try again."
         st.session_state.upload = upload
     if upload["problem"]:
-        st.error(upload["problem"])
+        slot.error(upload["problem"])
     return upload["store"]
 
 
@@ -187,15 +195,19 @@ with st.sidebar:
         max_upload_size=settings.upload_max_mb,
         help=f"Up to {settings.upload_max_pages} pages. It must contain real text, not scans.",
     )
-    own_pdf = load_upload(file)
+    # Parts that come and go sit in fixed slots. Otherwise, while an answer is being written,
+    # Streamlit keeps showing a faded copy of whatever moved.
+    own_pdf = load_upload(file, st.empty())
     st.caption(
         "Only you can ask about it, and it isn't saved. Its text is sent to an AI service "
         "to answer you, so don't upload private files."
     )
+    document_list = st.empty()
     if own_pdf is None and documents:
-        st.subheader("Documents")
-        for name, _ in documents:
-            st.text(name)
+        with document_list.container():
+            st.subheader("Documents")
+            for name, _ in documents:
+                st.text(name)
     if st.button("Clear chat"):
         st.session_state.turns = []
         st.rerun()
@@ -207,32 +219,33 @@ if source != st.session_state.source:
     st.session_state.source = source
     st.session_state.turns = []
 
-with left:
-    if own_pdf:
-        st.caption("Answers come only from your PDF, with page numbers. Remove it to go back.")
-    elif file is not None:
-        st.info("Your PDF couldn't be used. See the message in the side panel.")
-        st.stop()
-    elif documents:
-        st.caption("Answers come only from the documents in the side panel. You can also upload your own PDF there.")
-    else:
-        st.info("No documents have been added yet. Upload a PDF in the side panel to start.")
-        st.stop()
+note = left.empty()
+if own_pdf:
+    note.caption("Answers come only from your PDF, with page numbers. Remove it to go back.")
+elif file is not None:
+    note.info("Your PDF couldn't be used. See the message in the side panel.")
+    st.stop()
+elif documents:
+    note.caption("Answers come only from the documents in the side panel. You can also upload your own PDF there.")
+else:
+    note.info("No documents have been added yet. Upload a PDF in the side panel to start.")
+    st.stop()
 
 for turn in st.session_state.turns:
     show_turn(turn)
 
 question = st.chat_input("Ask a question", max_chars=settings.max_question_chars)
 with right:
-    if not st.session_state.turns and not question:
-        with st.container(border=True):
-            st.markdown("**Answer check**")
-            st.caption("Ask a question and its check appears here: how many claims the sources support, "
-                       "whether each citation points to the right source, and how long the answer took.")
     st.caption(
         f"Every answer is checked by a second AI model (`{settings.judge_model.split('/')[-1]}`, from a "
         "different company). It can be wrong too: the Evaluation page shows how often."
     )
+    example = st.empty()
+    if not st.session_state.turns and not question:
+        with example.container(border=True):
+            st.markdown("**Answer check**")
+            st.caption("Ask a question and its check appears here: how many claims the sources support, "
+                       "whether each citation points to the right source, and how long the answer took.")
 
 if question and question.strip():
     question = question.strip()
@@ -255,7 +268,8 @@ if question and question.strip():
                 search_question = pipeline.standalone_question(question, history)
                 chunks = pipeline.retrieve(search_question, own_pdf)
                 # The model can take a few seconds to start, so keep the spinner until it does.
-                words = pipeline.stream_answer(search_question, chunks)
+                used = {}
+                words = pipeline.stream_answer(search_question, chunks, used)
                 first = next((w for w in words if w.strip()), None)
                 if first is None:
                     raise RuntimeError("empty answer")
@@ -275,6 +289,7 @@ if question and question.strip():
         "found": len(chunks),
         "first_seconds": first_seconds,
         "seconds": time.perf_counter() - start,
+        "model": used.get("model"),
         "check": None,
     }
     # Saved before checking, so a new question that interrupts the check doesn't lose the answer.

@@ -156,6 +156,7 @@ def test_each_answer_is_checked_next_to_it(app, with_document):
     ask(app.run())
     assert app.session_state.turns[0]["check"][0]["supported"] is True
     assert (metric(app, "Supported"), metric(app, "Citations")) == ("1/1", "1/1")
+    assert any("Answered by `fake-chat` (main model)" in c.value for c in app.caption)
     app.run()  # the check is kept, not run again
     assert metric(app, "Supported") == "1/1" and not app.exception
 

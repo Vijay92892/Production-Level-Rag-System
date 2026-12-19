@@ -70,6 +70,8 @@ It answers 35 questions with every model and checks each answer with an AI judge
   to the AI provider. Limits: 5 MB, 50 pages, 3 uploads per visit (see `rag/config.py`).
 - Each question makes one extra API call to check the answer (`JUDGE_MODEL`). Refusals are not checked.
 - `DAILY_QUESTION_LIMIT` caps total use across all visitors. The per-visit limit resets on page refresh.
+- Chat models are tried in order. One that fails or says nothing for `MODEL_TIMEOUT` seconds (default 15)
+  is skipped for 5 minutes, so visitors aren't kept waiting by a stuck model.
 - Hosted models get retired. If answers stop working, update `CHAT_MODELS`; if checks stop working, update `JUDGE_MODEL`. If you change
   `EMBEDDING_MODEL`, re-embed everything with `uv run ingest.py --reset <files>`.
 - After a push to `main`, the live app picks up new code by itself on the next page load.

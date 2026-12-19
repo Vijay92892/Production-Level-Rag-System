@@ -22,7 +22,8 @@ and the result is shown next to the answer. Visitors can also upload their own P
 - **Lets visitors upload their own PDF.** The file is searched in memory for that visit only
   and is never saved.
 - **Handles follow-up questions.** "How do I install it?" is rewritten into a full question before searching.
-- **Keeps working when a model fails.** If the main model errors or hits the free API limit, the app switches to a backup.
+- **Keeps working when a model fails.** If a model errors, hits the free API limit, or says nothing for
+  15 seconds, the app moves to the next one, and skips the failing model for the next 5 minutes.
 - **Publishes its own test results.** The Evaluation page shows how accurate each model is (see below).
 
 ## How it works
@@ -102,6 +103,9 @@ citations. Search found the right page for every answerable question.
   without a manual restart.
 - **The live check never blocks the answer:** it runs after the answer is shown. If the judge fails or the
   visitor asks again before it finishes, the answer stays and the card says it wasn't checked.
+- **Fast hand-over between models:** NVIDIA's free models sometimes stall without replying. A shared router
+  gives each model 15 seconds to start, then tries the next, and remembers which one failed, so other
+  visitors don't wait for it too. The check panel shows which model answered.
 - **Two kinds of tests:** 64 automated tests check the code offline; the evaluation run checks answer
   quality against the real models.
 

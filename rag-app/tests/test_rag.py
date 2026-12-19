@@ -123,3 +123,53 @@ def test_follow_up_is_rewritten_only_with_history(settings, store):
     assert pipeline.standalone_question("How do I install it?", history) == "How do I install LangChain?"
     limited = RagPipeline(short, store, embeddings=object(), llm=llm)
     assert len(limited.standalone_question("it?", history)) == 15
+    # A question that stands on its own skips the extra AI call.
+    assert pipeline.standalone_question("What is a vector store in LangChain?", history) == (
+        "What is a vector store in LangChain?"
+    )
+
+
+def test_router_moves_on_and_remembers_a_stuck_model():
+    from langchain_core.language_models import FakeListChatModel
+    from langchain_core.prompts import ChatPromptTemplate
+    from langchain_core.runnables import RunnableLambda
+
+    from rag.pipeline import ModelRouter
+
+    calls = []
+
+    def stuck(_):
+        calls.append("main")
+        raise TimeoutError("no reply")
+
+    router = ModelRouter(
+        [("main", RunnableLambda(stuck)), ("backup", FakeListChatModel(responses=["Fine [1]."]))]
+    )
+    prompt = ChatPromptTemplate.from_messages([("human", "{q}")])
+
+    used = {}
+    assert "".join(router.stream(prompt, {"q": "x"}, used)) == "Fine [1]."
+    assert used["model"] == "backup" and calls == ["main"]
+
+    # The stuck model now waits at the back, so the next question doesn't wait for it.
+    assert router.invoke(prompt, {"q": "x"}) == "Fine [1]."
+    assert calls == ["main"]
+
+    # After the rest period it gets another chance.
+    router.failed_at["main"] -= router.cooldown + 1
+    router.invoke(prompt, {"q": "x"})
+    assert calls == ["main", "main"]
+
+
+def test_router_treats_an_empty_answer_as_a_failure():
+    from langchain_core.language_models import FakeListChatModel
+    from langchain_core.prompts import ChatPromptTemplate
+
+    from rag.pipeline import ModelRouter
+
+    router = ModelRouter(
+        [("main", FakeListChatModel(responses=["   "])), ("backup", FakeListChatModel(responses=["Hi."]))]
+    )
+    used = {}
+    assert "".join(router.stream(ChatPromptTemplate.from_messages([("human", "q")]), {}, used)) == "Hi."
+    assert used["model"] == "backup"

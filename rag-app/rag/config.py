@@ -38,6 +38,8 @@ class Settings:
     session_upload_limit: int = 3
     # Checks each answer. A different company's model from the chat models, so it doesn't share their blind spots.
     judge_model: str = "qwen/qwen4-35b-a3b"
+    # Seconds a chat model may take to start answering before the next one is tried.
+    model_timeout: float = 15
 
 
 def load_settings() -> Settings:
@@ -66,4 +68,5 @@ def load_settings() -> Settings:
         upload_max_chunks=int(os.getenv("UPLOAD_MAX_CHUNKS", "300")),
         session_upload_limit=int(os.getenv("SESSION_UPLOAD_LIMIT", "3")),
         judge_model=os.getenv("JUDGE_MODEL", "qwen/qwen4-35b-a3b"),
+        model_timeout=float(os.getenv("MODEL_TIMEOUT", "15")),
     )

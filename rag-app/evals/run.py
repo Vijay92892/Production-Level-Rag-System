@@ -154,7 +154,8 @@ def main() -> int:
     report = []
     for label, models in configs:
         print(f"\n##### {label}")
-        pipeline = RagPipeline(dataclasses.replace(settings, chat_models=models), store)
+        # A longer timeout than the app's: here we measure each model, not how fast the app hands over.
+        pipeline = RagPipeline(dataclasses.replace(settings, chat_models=models, model_timeout=45), store)
         rows = []
         for case in cases:
             row = {
