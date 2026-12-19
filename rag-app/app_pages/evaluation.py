@@ -6,10 +6,11 @@ from pathlib import Path
 
 import streamlit as st
 
+from rag.metrics import retrieval_metrics
+
 st.set_page_config(layout="centered")
 
 RESULTS = Path(os.getenv("EVAL_RESULTS", Path(__file__).resolve().parent.parent / "evals" / "results" / "latest.json"))
-ROLES = ["Main model", "Backup 1", "Backup 2"]
 
 
 @st.cache_data(show_spinner=False)
@@ -40,7 +41,8 @@ for model in data["models"]:
     s = model["summary"]
     name = model["model"].split("/")[-1]
     if model["model"] in data["live_chain"]:
-        name += f" ({ROLES[data['live_chain'].index(model['model'])].lower()})"
+        position = data["live_chain"].index(model["model"])
+        name += " (main model)" if position == 0 else f" (backup {position})"
     columns[name] = {
         "Correct answers": percent(s["correct"], s["questions"]),
         "Found the right page": percent(s["search_hit"], s["answerable"]),
@@ -53,6 +55,24 @@ st.table({"": list(next(iter(columns.values())))} | {k: list(v.values()) for k, 
 st.caption(
     "The app uses the main model and switches to a backup when the free API limit is reached. "
     "Search is the same for every model, so its score is too."
+)
+
+st.subheader("Search quality")
+# Older result files don't store these, but every file has what's needed to work them out.
+rows = data["models"][0]["rows"]
+labels = {"all": "All questions", "demo": "Demo guide", "resume": "Sample resume"}
+search = {}
+for key, label in labels.items():
+    m = retrieval_metrics(rows if key == "all" else [r for r in rows if r["set"] == key], data["top_k"])
+    if m["questions"]:
+        search[label] = [f"{m['hit_rate']:.0%}", f"{m['recall']:.0%}", f"{m['mrr']:.2f}", str(m["questions"])]
+k = data["top_k"]
+st.table({"": [f"Hit rate@{k}", f"Recall@{k}", "MRR", "Questions"]} | search)
+st.caption(
+    f"Measured on the questions that have an answer, by page. **Hit rate@{k}**: the top {k} passages "
+    f"included a page with the answer. **Recall@{k}**: share of all the answer's pages found. "
+    "**MRR**: 1 when the first useful passage is ranked first, ½ when second, and so on. "
+    "This separates search mistakes from answer mistakes."
 )
 
 st.subheader("How it's tested")

@@ -22,6 +22,7 @@ from pathlib import Path
 
 from rag.config import load_settings
 from rag.db import Store
+from rag.metrics import retrieval_metrics
 from rag.pipeline import NO_ANSWER, RagPipeline, join_stream
 from rag.upload import MemoryStore, read_upload
 
@@ -206,6 +207,19 @@ def main() -> int:
               f"median {s['median_seconds']:.1f}s")
     store.close()
 
+    # Search ran once for all models, so its quality is measured once.
+    retrieval = {}
+    if report:
+        rows = report[0]["rows"]
+        retrieval = {"all": retrieval_metrics(rows, settings.top_k)} | {
+            name: retrieval_metrics([r for r in rows if r["set"] == name], settings.top_k)
+            for name in sorted({r["set"] for r in rows})
+        }
+        for name, m in retrieval.items():
+            if m["questions"]:
+                print(f"Search [{name}]: hit rate@{m['k']} {m['hit_rate']:.0%} · recall@{m['k']} "
+                      f"{m['recall']:.0%} · MRR {m['mrr']:.2f} ({m['questions']} questions)")
+
     if args.save:
         sets = {}
         for case in cases:
@@ -223,6 +237,7 @@ def main() -> int:
             "live_chain": list(settings.chat_models),
             "sets": sets,
             "spot_check": None,
+            "retrieval": retrieval,
             "models": report,
         }, indent=1, ensure_ascii=False), encoding="utf-8")
         print(f"\nSaved {args.save}")

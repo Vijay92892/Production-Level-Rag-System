@@ -102,3 +102,31 @@ def test_evaluation_page_without_results(tmp_path, monkeypatch):
     monkeypatch.setenv("EVAL_RESULTS", str(tmp_path / "missing.json"))
     app = AppTest.from_file("../app_pages/evaluation.py").run()
     assert not app.exception and "No evaluation results" in app.info[0].value
+
+
+def test_retrieval_metrics():
+    from rag.metrics import retrieval_metrics
+
+    rows = [
+        {"unanswerable": False, "pages_expected": [3], "pages_found": [3, 1, 2]},  # rank 1
+        {"unanswerable": False, "pages_expected": [2, 9], "pages_found": [1, 2, 4]},  # rank 2, half found
+        {"unanswerable": False, "pages_expected": [7], "pages_found": [1, 2, 3, 4, 5, 7]},  # only at rank 6
+        {"unanswerable": True, "pages_expected": [], "pages_found": [1]},  # not scored
+    ]
+    m = retrieval_metrics(rows, k=5)
+    assert m["questions"] == 3
+    assert m["hit_rate"] == 2 / 3
+    assert m["recall"] == (1 + 0.5 + 0) / 3
+    assert m["mrr"] == (1 + 0.5 + 0) / 3
+    assert retrieval_metrics([], k=5)["mrr"] is None
+
+
+def test_evaluation_page_shows_search_quality(tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    fake_results(tmp_path / "r.json")
+    monkeypatch.setenv("EVAL_RESULTS", str(tmp_path / "r.json"))
+    app = AppTest.from_file("../app_pages/evaluation.py").run()
+    search = app.table[1].value
+    assert list(search.iloc[:, 0]) == ["Hit rate@5", "Recall@5", "MRR", "Questions"]
+    assert list(search["All questions"]) == ["100%", "100%", "1.00", "1"]
