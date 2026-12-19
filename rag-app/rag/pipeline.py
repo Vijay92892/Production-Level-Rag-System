@@ -1,5 +1,6 @@
 """The RAG pipeline: question -> search -> answer with sources."""
 
+import logging
 import re
 import time
 import warnings
@@ -12,12 +13,13 @@ from langchain_openai import ChatOpenAI
 
 from rag.config import Settings
 from rag.db import Chunk, Store
-from rag.judge import make_judge
+from rag.judge import JUDGE_PROMPT, make_judge
 
 # The library warns about embedding models newer than its built-in list. They work fine.
 warnings.filterwarnings("ignore", message=".*type is unknown and inference may fail.*")
 
 NO_ANSWER = "I couldn't find that in the documents."
+EMBEDDINGS_COOLDOWN = 300  # seconds to skip the embedding service after it fails
 
 ANSWER_PROMPT = ChatPromptTemplate.from_messages(
     [
@@ -74,9 +76,9 @@ class ModelRouter:
         else:
             self.failed_at[name] = time.monotonic()
 
-    def invoke(self, prompt, inputs: dict) -> str:
+    def invoke(self, prompt, inputs: dict, used: dict | None = None) -> str:
         # Streamed, so the timeout counts silence, not total time: reasoning models think for a while.
-        return "".join(self.stream(prompt, inputs))
+        return "".join(self.stream(prompt, inputs, used))
 
     def stream(self, prompt, inputs: dict, used: dict | None = None) -> Iterator[str]:
         """Stream from the first model that starts writing. Once text is shown, there is no switching."""
@@ -139,6 +141,10 @@ class RagPipeline:
             base_url=settings.nvidia_base_url,
             truncate="END",
         )
+        if embeddings is None:
+            # The library waits 60 seconds by default and has no setting for it. Fail sooner,
+            # because search falls back to keywords when embeddings are down.
+            self.embeddings._client.timeout = settings.model_timeout
         if llm is None:
             models = [
                 (
@@ -158,17 +164,25 @@ class RagPipeline:
         else:
             models = [(settings.chat_models[0], llm)]
         self.router = ModelRouter(models)
-        self._judge = make_judge(
-            judge_llm
-            or ChatOpenAI(
-                model=settings.judge_model,
-                base_url=settings.nvidia_base_url,
-                api_key=settings.nvidia_api_key,
-                temperature=0,
-                timeout=30,
-                max_retries=0,
-            )
-        )
+        self._embeddings_failed_at = -EMBEDDINGS_COOLDOWN
+        if judge_llm is None:
+            judges = [
+                (
+                    name,
+                    ChatOpenAI(
+                        model=name,
+                        base_url=settings.nvidia_base_url,
+                        api_key=settings.nvidia_api_key,
+                        temperature=0,
+                        timeout=20,
+                        max_retries=0,
+                    ),
+                )
+                for name in settings.judge_models
+            ]
+        else:
+            judges = [(settings.judge_models[0], judge_llm)]
+        self.judge_router = ModelRouter(judges)
 
     def standalone_question(self, question: str, history: Sequence[tuple[str, str]]) -> str:
         """Make follow-ups like 'how do I install it?' searchable."""
@@ -181,11 +195,28 @@ class RagPipeline:
             return question  # searching with the question as asked is better than no answer
         return rewritten[: self.settings.max_question_chars] or question
 
-    def retrieve(self, question: str, store=None) -> list[Chunk]:
-        """Search the shared documents, or another store such as a visitor's own PDF."""
-        return (store or self.store).search(
-            question, self.embeddings.embed_query(question), self.settings.top_k
-        )
+    def embed_question(self, question: str) -> list[float] | None:
+        """The question's embedding, or None while the embedding service is down."""
+        if time.monotonic() - self._embeddings_failed_at < EMBEDDINGS_COOLDOWN:
+            return None
+        try:
+            return self.embeddings.embed_query(question)
+        except Exception as error:
+            logging.getLogger("rag_app").warning("embedding failed: %s", type(error).__name__)
+            self._embeddings_failed_at = time.monotonic()
+            return None
+
+    def retrieve(self, question: str, store=None, used: dict | None = None) -> list[Chunk]:
+        """Search the shared documents, or another store such as a visitor's own PDF.
+
+        If the embedding service is down, keyword search alone still finds exact terms.
+        If `used` is given, used["keyword_only"] says whether that happened.
+        """
+        store = store or self.store
+        embedding = None if getattr(store, "keyword_only", False) else self.embed_question(question)
+        if used is not None:
+            used["keyword_only"] = embedding is None
+        return store.search(question, embedding, self.settings.top_k)
 
     def stream_answer(self, question: str, chunks: Sequence[Chunk], used: dict | None = None) -> Iterator[str]:
         """Stream the answer. If `used` is given, the name of the model that answered is put in it."""
@@ -196,9 +227,11 @@ class RagPipeline:
             ANSWER_PROMPT, {"question": question, "sources": format_sources(chunks)}, used
         )
 
-    def check_answer(self, answer: str, chunks: Sequence[Chunk]) -> list[dict]:
-        """Ask the judge model whether each claim in the answer is backed by the sources it saw."""
-        return self._judge(format_sources(chunks), answer)
+    def check_answer(self, answer: str, chunks: Sequence[Chunk], used: dict | None = None) -> list[dict]:
+        """Ask a judge model whether each claim in the answer is backed by the sources it saw.
+        If `used` is given, the name of the judge model is put in it."""
+        judge = make_judge(ask=lambda inputs: self.judge_router.invoke(JUDGE_PROMPT, inputs, used))
+        return judge(format_sources(chunks), answer)
 
     def answer(self, question: str) -> tuple[str, list[Chunk]]:
         chunks = self.retrieve(question)

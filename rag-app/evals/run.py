@@ -147,7 +147,7 @@ def main() -> int:
     judge = None
     if args.judge:
         judge = make_judge(
-            ChatOpenAI(model=settings.judge_model, base_url=settings.nvidia_base_url,
+            ChatOpenAI(model=settings.judge_models[0], base_url=settings.nvidia_base_url,
                        api_key=settings.nvidia_api_key, temperature=0, timeout=120, max_retries=1)
         )
 
@@ -217,7 +217,7 @@ def main() -> int:
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "embedding_model": settings.embedding_model,
             "top_k": settings.top_k,
-            "judge_model": settings.judge_model if judge else None,
+            "judge_model": settings.judge_models[0] if judge else None,
             "live_chain": list(settings.chat_models),
             "sets": sets,
             "spot_check": None,

@@ -36,8 +36,9 @@ class Settings:
     upload_max_pages: int = 50
     upload_max_chunks: int = 300
     session_upload_limit: int = 3
-    # Checks each answer. A different company's model from the chat models, so it doesn't share their blind spots.
-    judge_model: str = "qwen/qwen4-35b-a3b"
+    # Check each answer, tried in order like the chat models. Other companies' models than the
+    # main chat model, so the judge doesn't share its blind spots.
+    judge_models: tuple[str, ...] = ("thinkingmachines/inkling-2-mini", "qwen/qwen4-35b-a3b")
     # Seconds a chat model may take to start answering before the next one is tried.
     model_timeout: float = 15
 
@@ -49,8 +50,10 @@ def load_settings() -> Settings:
 
     models = os.getenv(
         "CHAT_MODELS",
-        "minimaxai/minimax-m3.1-flash,nvidia/nemotron-3.5-bolt-e4b,nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia/nemotron-3.5-super-vl-120b-a12b,minimaxai/minimax-m3.1-flash,"
+        "nvidia/nemotron-3-ultra-550b-a55b,thinkingmachines/inkling-2-mini",
     )
+    judges = os.getenv("JUDGE_MODEL", "thinkingmachines/inkling-2-mini,qwen/qwen4-35b-a3b")
     return Settings(
         database_url=os.environ["DATABASE_URL"],
         nvidia_api_key=os.environ["NVIDIA_API_KEY"],
@@ -67,6 +70,6 @@ def load_settings() -> Settings:
         upload_max_pages=int(os.getenv("UPLOAD_MAX_PAGES", "50")),
         upload_max_chunks=int(os.getenv("UPLOAD_MAX_CHUNKS", "300")),
         session_upload_limit=int(os.getenv("SESSION_UPLOAD_LIMIT", "3")),
-        judge_model=os.getenv("JUDGE_MODEL", "qwen/qwen4-35b-a3b"),
+        judge_models=tuple(m.strip() for m in judges.split(",") if m.strip()),
         model_timeout=float(os.getenv("MODEL_TIMEOUT", "15")),
     )

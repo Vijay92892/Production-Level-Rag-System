@@ -157,6 +157,7 @@ def test_each_answer_is_checked_next_to_it(app, with_document):
     assert app.session_state.turns[0]["check"][0]["supported"] is True
     assert (metric(app, "Supported"), metric(app, "Citations")) == ("1/1", "1/1")
     assert any("Answered by `fake-chat` (main model)" in c.value for c in app.caption)
+    assert any("Checked by `inkling-2-mini`" in c.value for c in app.caption)
     app.run()  # the check is kept, not run again
     assert metric(app, "Supported") == "1/1" and not app.exception
 
@@ -180,3 +181,18 @@ def test_refusals_are_not_sent_to_the_judge(app, with_document, pipeline, monkey
     monkeypatch.setattr(pipeline, "check_answer", lambda *args: calls.append(args) or [])
     ask(app.run())
     assert calls == [] and any("no claims to check" in c.value for c in app.caption)
+
+
+def test_upload_and_questions_work_when_embeddings_are_down(app, with_document, pipeline, monkeypatch):
+    def down(*_):
+        raise RuntimeError("DEGRADED function cannot be invoked")
+
+    monkeypatch.setattr(type(pipeline.embeddings), "embed_documents", down)
+    monkeypatch.setattr(type(pipeline.embeddings), "embed_query", down)
+    upload(app.run())
+    assert not app.error and not app.exception
+    assert "keywords only" in app.warning[0].value
+    ask(app, "When does the office open?")
+    _, chunk = app.session_state.turns[0]["sources"][0]
+    assert (chunk.document, chunk.page) == ("mine.pdf", 1)
+    assert any("keyword search only" in c.value for c in app.caption)

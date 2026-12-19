@@ -43,13 +43,16 @@ def parse_verdict(text: str) -> list[dict]:
     return cleaned
 
 
-def make_judge(llm):
-    chain = JUDGE_PROMPT | llm | StrOutputParser()
+def make_judge(llm=None, ask=None):
+    """A judge from one chat model, or from `ask`, a function that sends the prompt's inputs
+    to a model and returns its reply (the app uses that to hand over between judge models)."""
+    if ask is None:
+        ask = (JUDGE_PROMPT | llm | StrOutputParser()).invoke
 
     def judge(sources: str, answer: str) -> list[dict]:
         try:
-            return parse_verdict(chain.invoke({"sources": sources, "answer": answer}))
+            return parse_verdict(ask({"sources": sources, "answer": answer}))
         except ValueError:  # one retry: judges sometimes break their JSON
-            return parse_verdict(chain.invoke({"sources": sources, "answer": answer}))
+            return parse_verdict(ask({"sources": sources, "answer": answer}))
 
     return judge

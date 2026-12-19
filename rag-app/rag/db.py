@@ -75,6 +75,20 @@ ORDER BY score DESC, c.id
 LIMIT %(top_k)s
 """
 
+# Used when the embedding service is down: the keyword half of the search on its own.
+KEYWORD_SEARCH = """
+WITH q AS (
+    SELECT replace(plainto_tsquery('english', %(question)s)::text, '&', '|')::tsquery AS keywords
+)
+SELECT d.name, c.page, c.content,
+       1.0 / (60 + row_number() OVER (ORDER BY ts_rank_cd(c.keywords, q.keywords, 1) DESC, c.id)) AS score
+FROM rag_chunks c
+JOIN rag_documents d ON d.id = c.document_id, q
+WHERE c.keywords @@ q.keywords
+ORDER BY score DESC, c.id
+LIMIT %(top_k)s
+"""
+
 
 @dataclass(frozen=True)
 class Chunk:
@@ -175,11 +189,14 @@ class Store:
 
     # --- search ---
 
-    def search(self, question: str, embedding: Sequence[float], top_k: int) -> list[Chunk]:
+    def search(self, question: str, embedding: Sequence[float] | None, top_k: int) -> list[Chunk]:
+        """Hybrid search, or keyword search alone when there is no embedding."""
+        params = {"question": question, "top_k": top_k}
+        if embedding is not None:
+            params["embedding"] = _to_vector(embedding)
         with self.pool.connection() as conn:
             rows = conn.execute(
-                HYBRID_SEARCH,
-                {"question": question, "embedding": _to_vector(embedding), "top_k": top_k},
+                KEYWORD_SEARCH if embedding is None else HYBRID_SEARCH, params
             ).fetchall()
         return [Chunk(name, page, content, float(score)) for name, page, content, score in rows]
 

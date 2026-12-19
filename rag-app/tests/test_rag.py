@@ -173,3 +173,19 @@ def test_router_treats_an_empty_answer_as_a_failure():
     used = {}
     assert "".join(router.stream(ChatPromptTemplate.from_messages([("human", "q")]), {}, used)) == "Hi."
     assert used["model"] == "backup"
+
+
+def test_search_falls_back_to_keywords_when_embeddings_are_down(pipeline, products, monkeypatch):
+    ingest_file(products, pipeline)
+    calls = []
+
+    def down(_self, _text):
+        calls.append(1)
+        raise RuntimeError("DEGRADED function cannot be invoked")
+
+    monkeypatch.setattr(type(pipeline.embeddings), "embed_query", down)
+    for _ in range(2):
+        used = {}
+        assert "SKU-7742X" in pipeline.retrieve("SKU-7742X specifications", used=used)[0].content
+        assert used["keyword_only"]
+    assert len(calls) == 1  # the broken service is skipped for a while, not asked every time

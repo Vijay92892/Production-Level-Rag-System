@@ -68,10 +68,11 @@ It answers 35 questions with every model and checks each answer with an AI judge
 - Anyone who can open the app can read parts of every document added with `ingest.py`. Only add public ones.
 - PDFs uploaded on the page are visible to that visitor only and are never saved, but their text is sent
   to the AI provider. Limits: 5 MB, 50 pages, 3 uploads per visit (see `rag/config.py`).
-- Each question makes one extra API call to check the answer (`JUDGE_MODEL`). Refusals are not checked.
+- Each question makes one extra API call to check the answer (`JUDGE_MODEL`, a comma-separated list tried in order). Refusals are not checked.
 - `DAILY_QUESTION_LIMIT` caps total use across all visitors. The per-visit limit resets on page refresh.
 - Chat models are tried in order. One that fails or says nothing for `MODEL_TIMEOUT` seconds (default 15)
-  is skipped for 5 minutes, so visitors aren't kept waiting by a stuck model.
+  is skipped for 5 minutes, so visitors aren't kept waiting by a stuck model. Judge models work the same way.
+- If the embedding service fails, search uses keywords only for 5 minutes and the page says so.
 - Hosted models get retired. If answers stop working, update `CHAT_MODELS`; if checks stop working, update `JUDGE_MODEL`. If you change
   `EMBEDDING_MODEL`, re-embed everything with `uv run ingest.py --reset <files>`.
 - After a push to `main`, the live app picks up new code by itself on the next page load.

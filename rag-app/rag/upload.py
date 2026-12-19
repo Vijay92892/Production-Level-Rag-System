@@ -26,21 +26,29 @@ def _words(text: str) -> set[str]:
 
 
 class MemoryStore:
-    """Hybrid search over a few hundred chunks, using the same idea as the SQL version."""
+    """Hybrid search over a few hundred chunks, using the same idea as the SQL version.
 
-    def __init__(self, chunks: Sequence[Chunk], embeddings: Sequence[Sequence[float]]):
-        if not chunks or len(chunks) != len(embeddings):
+    Without embeddings (the embedding service was down), it searches by keywords only.
+    """
+
+    def __init__(self, chunks: Sequence[Chunk], embeddings: Sequence[Sequence[float]] | None):
+        if not chunks or (embeddings is not None and len(chunks) != len(embeddings)):
             raise ValueError("every chunk needs one embedding")
         self.chunks = list(chunks)
-        self._vectors = self._normalize(np.asarray(embeddings, dtype=np.float32))
+        self._vectors = (
+            None if embeddings is None else self._normalize(np.asarray(embeddings, dtype=np.float32))
+        )
         self._words = [_words(c.content) for c in self.chunks]
 
     @staticmethod
     def _normalize(vectors: np.ndarray) -> np.ndarray:
         return vectors / np.maximum(np.linalg.norm(vectors, axis=-1, keepdims=True), 1e-12)
 
-    def search(self, question: str, embedding: Sequence[float], top_k: int) -> list[Chunk]:
-        meaning = self._vectors @ self._normalize(np.asarray(embedding, dtype=np.float32))
+    @property
+    def keyword_only(self) -> bool:
+        return self._vectors is None
+
+    def search(self, question: str, embedding: Sequence[float] | None, top_k: int) -> list[Chunk]:
 
         # Rare words count more, so "the" barely matters and an exact code matters a lot.
         keyword = np.zeros(len(self.chunks))
@@ -50,13 +58,19 @@ class MemoryStore:
                 keyword[matches] += math.log(1 + len(self.chunks) / len(matches))
 
         scores = np.zeros(len(self.chunks))
-        for rank, i in enumerate(np.argsort(-meaning, kind="stable")[:20], start=1):
-            scores[i] += 1 / (RRF_K + rank)
+        if self._vectors is not None and embedding is not None:
+            meaning = self._vectors @ self._normalize(np.asarray(embedding, dtype=np.float32))
+            for rank, i in enumerate(np.argsort(-meaning, kind="stable")[:20], start=1):
+                scores[i] += 1 / (RRF_K + rank)
         for rank, i in enumerate(np.argsort(-keyword, kind="stable")[:20], start=1):
             if keyword[i] > 0:
                 scores[i] += 1 / (RRF_K + rank)
-        best = np.argsort(-scores, kind="stable")[:top_k]
-        return [replace(self.chunks[i], score=float(scores[i])) for i in best if scores[i] > 0]
+        best = [int(i) for i in np.argsort(-scores, kind="stable")[:top_k] if scores[i] > 0]
+        if self._vectors is None or embedding is None:
+            # Keywords alone miss reworded questions. A visitor's PDF is small, so fill the
+            # free places with the rest of it, in page order.
+            best += [i for i in range(len(self.chunks)) if i not in best][: top_k - len(best)]
+        return [replace(self.chunks[i], score=float(scores[i])) for i in best]
 
 
 def read_upload(name: str, data: bytes, settings: Settings) -> list[Chunk]:
@@ -90,4 +104,10 @@ def read_upload(name: str, data: bytes, settings: Settings) -> list[Chunk]:
 
 
 def build_store(chunks: Sequence[Chunk], embeddings) -> MemoryStore:
-    return MemoryStore(chunks, embeddings.embed_documents([c.content for c in chunks]))
+    """Embed the chunks. If the embedding service is down, the PDF is still usable by keywords."""
+    try:
+        vectors = embeddings.embed_documents([c.content for c in chunks])
+    except Exception as error:
+        logging.getLogger("rag_app").warning("embedding failed, keyword search only: %s", type(error).__name__)
+        vectors = None
+    return MemoryStore(chunks, vectors)

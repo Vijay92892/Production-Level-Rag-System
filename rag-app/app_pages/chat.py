@@ -119,7 +119,14 @@ def show_check(turn: dict) -> None:
             + (f"Search found {found} passages; the answer cited {len(turn['sources'])}"
              + (f" ({pages})." if pages else ".") if found is not None else "")
             + (f" First words after {turn['first_seconds']:.1f}s." if turn.get("first_seconds") else "")
+            + (f" Checked by `{turn['judge'].split('/')[-1]}`." if turn.get("judge") else "")
         )
+        if turn.get("keyword_only"):
+            st.caption(
+                ":orange[:material/warning:] The meaning-based search service is down right now, "
+                "so this answer used keyword search only. Questions that use the document's own "
+                "words work best."
+            )
 
 
 def show_turn(turn: dict) -> None:
@@ -163,6 +170,11 @@ def load_upload(file, slot) -> MemoryStore | None:
         st.session_state.upload = upload
     if upload["problem"]:
         slot.error(upload["problem"])
+    elif upload["store"] is not None and upload["store"].keyword_only:
+        slot.warning(
+            "The meaning-based search service is down right now, so your PDF is searched "
+            "by keywords only. Use words from the document in your questions."
+        )
     return upload["store"]
 
 
@@ -237,8 +249,8 @@ for turn in st.session_state.turns:
 question = st.chat_input("Ask a question", max_chars=settings.max_question_chars)
 with right:
     st.caption(
-        f"Every answer is checked by a second AI model (`{settings.judge_model.split('/')[-1]}`, from a "
-        "different company). It can be wrong too: the Evaluation page shows how often."
+        "Every answer is checked by a second AI model, from a different company than the main "
+        "model. It can be wrong too: the Evaluation page shows how often."
     )
     example = st.empty()
     if not st.session_state.turns and not question:
@@ -266,9 +278,9 @@ if question and question.strip():
             with st.spinner("Searching the documents..."):
                 history = [(t["question"], t["answer"]) for t in st.session_state.turns]
                 search_question = pipeline.standalone_question(question, history)
-                chunks = pipeline.retrieve(search_question, own_pdf)
                 # The model can take a few seconds to start, so keep the spinner until it does.
                 used = {}
+                chunks = pipeline.retrieve(search_question, own_pdf, used)
                 words = pipeline.stream_answer(search_question, chunks, used)
                 first = next((w for w in words if w.strip()), None)
                 if first is None:
@@ -290,6 +302,7 @@ if question and question.strip():
         "first_seconds": first_seconds,
         "seconds": time.perf_counter() - start,
         "model": used.get("model"),
+        "keyword_only": used.get("keyword_only", False),
         "check": None,
     }
     # Saved before checking, so a new question that interrupts the check doesn't lose the answer.
@@ -301,7 +314,9 @@ if question and question.strip():
             with st.spinner("Checking the answer..."):
                 check_start = time.perf_counter()
                 try:
-                    turn["check"] = pipeline.check_answer(answer, chunks)
+                    judge_used = {}
+                    turn["check"] = pipeline.check_answer(answer, chunks, judge_used)
+                    turn["judge"] = judge_used.get("model")
                     log_event(
                         "answer_checked",
                         seconds=round(time.perf_counter() - check_start, 1),

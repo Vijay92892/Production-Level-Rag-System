@@ -78,3 +78,12 @@ def test_bad_files_get_a_clear_message(settings, data, limits, message):
 def test_memory_store_rejects_missing_embeddings():
     with pytest.raises(ValueError):
         MemoryStore([], [])
+
+
+def test_keyword_only_upload_still_shows_the_model_the_whole_short_pdf(settings):
+    chunks = read_upload("cv.pdf", make_pdf("Skills: Python and Go.", "Works at Lumen Payments."), settings)
+    store = MemoryStore(chunks, None)
+    found = store.search("What languages does she code in?", None, top_k=3)
+    assert [c.page for c in found] == [1, 2]
+    found = store.search("Where is Lumen?", None, top_k=1)
+    assert [c.page for c in found] == [2]  # a keyword match still comes first

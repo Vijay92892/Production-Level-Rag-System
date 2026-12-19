@@ -24,6 +24,7 @@ and the result is shown next to the answer. Visitors can also upload their own P
 - **Handles follow-up questions.** "How do I install it?" is rewritten into a full question before searching.
 - **Keeps working when a model fails.** If a model errors, hits the free API limit, or says nothing for
   15 seconds, the app moves to the next one, and skips the failing model for the next 5 minutes.
+  The judge has backups too. If the embedding service is down, search falls back to keywords only.
 - **Publishes its own test results.** The Evaluation page shows how accurate each model is (see below).
 
 ## How it works
@@ -89,7 +90,7 @@ citations. Search found the right page for every answerable question.
 |---|---|
 | App and hosting | Streamlit, on Streamlit Community Cloud (free) |
 | LLM orchestration | LangChain |
-| Models | NVIDIA API: `nemotron-3.5-embed-1b` for embeddings, three chat models with fallback |
+| Models | NVIDIA API: `nemotron-3.5-embed-1b` for embeddings, four chat models and two judge models, each with fallback |
 | Database | Postgres with pgvector and full-text search, hosted on Neon (free) |
 | Tests | pytest with a throwaway local Postgres and fake models, so they run offline for free |
 
@@ -105,8 +106,11 @@ citations. Search found the right page for every answerable question.
   visitor asks again before it finishes, the answer stays and the card says it wasn't checked.
 - **Fast hand-over between models:** NVIDIA's free models sometimes stall without replying. A shared router
   gives each model 15 seconds to start, then tries the next, and remembers which one failed, so other
-  visitors don't wait for it too. The check panel shows which model answered.
-- **Two kinds of tests:** 64 automated tests check the code offline; the evaluation run checks answer
+  visitors don't wait for it too. The check panel shows which model answered and which one checked it.
+- **Search survives an embedding outage:** if NVIDIA's embedding model is down, questions and uploaded
+  PDFs are searched by keywords alone (the same full-text half of the hybrid search), and the visitor is
+  told, instead of the app failing.
+- **Two kinds of tests:** 69 automated tests check the code offline; the evaluation run checks answer
   quality against the real models.
 
 ## Repository layout
