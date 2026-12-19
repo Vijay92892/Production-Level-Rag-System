@@ -211,3 +211,29 @@ def test_small_talk_gets_a_friendly_reply_without_using_the_api(app, with_docume
     assert app.session_state.asked == 0
     with store.pool.connection() as conn:
         assert conn.execute("SELECT count(*) FROM rag_usage").fetchone()[0] == 0
+
+
+def test_uploads_during_an_embedding_outage_wait_only_once(app, pipeline, monkeypatch):
+    calls = []
+
+    def down(*_):
+        calls.append(1)
+        raise RuntimeError("DEGRADED function cannot be invoked")
+
+    monkeypatch.setattr(type(pipeline.embeddings), "embed_documents", down)
+    upload(app.run(), name="1.pdf")
+    upload(app, name="2.pdf")
+    assert len(calls) == 1 and "keywords only" in app.warning[0].value
+
+
+def test_a_model_never_checks_its_own_answer(app, with_document, pipeline):
+    from rag.pipeline import ModelRouter
+    from tests.conftest import JUDGE_REPLY
+    from langchain_core.language_models import FakeListChatModel
+
+    # The only judge is the model that answered ("fake-chat"), so there is no independent check.
+    pipeline.judge_router = ModelRouter([("fake-chat", FakeListChatModel(responses=[JUDGE_REPLY]))])
+    ask(app.run())
+    assert any("The router is fast [1]." in m.value for m in app.markdown)
+    assert any("shouldn't check its own work" in c.value for c in app.caption)
+    assert not app.error and not app.exception

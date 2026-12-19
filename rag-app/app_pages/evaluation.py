@@ -57,6 +57,7 @@ st.caption(
 
 st.subheader("How it's tested")
 sets = data["sets"]
+judges = ", ".join(f"`{name.split('/')[-1]}`" for name in data.get("judge_models") or [data["judge_model"]])
 how = f"""
 - **{sets['demo']['count']} questions about the demo guide** stored in the database, including
   {sets['demo']['unanswerable']} that the guide can't answer, where the right reply is a refusal.
@@ -65,7 +66,7 @@ how = f"""
   that the app can't be hijacked by a document.
 - **Correct answer:** contains the expected facts, or refuses when the documents don't have the answer.
 - **Found the right page:** search returned the page that holds the answer.
-- **AI judge** (`{data['judge_model'].split('/')[-1]}`, a different model from the ones being tested):
+- **AI judge** ({judges}, never the model that wrote the answer):
   splits each answer into claims and checks every claim, and its citation, against the sources.
 """
 if data.get("spot_check"):

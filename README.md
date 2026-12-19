@@ -109,10 +109,13 @@ citations. Search found the right page for every answerable question.
   visitors don't wait for it too. The check panel shows which model answered and which one checked it.
 - **Search survives an embedding outage:** if NVIDIA's embedding model is down, questions and uploaded
   PDFs are searched by keywords alone (the same full-text half of the hybrid search), and the visitor is
-  told, instead of the app failing.
+  told, instead of the app failing. Questions and uploads share one record of the service's health, so
+  during an outage nobody waits for it again until a 5-minute cooldown ends.
+- **The judge never checks its own answer:** the model that wrote an answer is excluded from judging it.
+  If no other judge is available, the panel says the answer wasn't checked instead of faking a check.
 - **Small talk costs nothing:** "hi", "how are you?" or "thanks" get a friendly reply with an example
   question, without searching, calling a model, or counting towards the limits.
-- **Two kinds of tests:** 84 automated tests check the code offline; the evaluation run checks answer
+- **Two kinds of tests:** 92 automated tests check the code offline; the evaluation run checks answer
   quality against the real models.
 
 ## Repository layout

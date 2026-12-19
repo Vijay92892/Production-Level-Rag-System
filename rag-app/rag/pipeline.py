@@ -52,6 +52,29 @@ REWRITE_PROMPT = ChatPromptTemplate.from_messages(
 )
 
 
+class NoModelLeft(RuntimeError):
+    """Every configured model was excluded, for example a judge that would check its own answer."""
+
+
+class EmbeddingHealth:
+    """Whether the embedding service may be called. One per pipeline, so question search, PDF
+    uploads and every visitor share it: after a failure, nobody waits for the service again
+    until the cooldown ends. Then it is tried again, and a success clears the failure."""
+
+    def __init__(self, cooldown: float = EMBEDDINGS_COOLDOWN):
+        self.cooldown = cooldown
+        self.failed_at: float | None = None
+
+    def available(self) -> bool:
+        return self.failed_at is None or time.monotonic() - self.failed_at >= self.cooldown
+
+    def failed(self) -> None:
+        self.failed_at = time.monotonic()
+
+    def ok(self) -> None:
+        self.failed_at = None
+
+
 class ModelRouter:
     """Tries the chat models in order, and moves on as soon as one fails.
 
@@ -76,14 +99,20 @@ class ModelRouter:
         else:
             self.failed_at[name] = time.monotonic()
 
-    def invoke(self, prompt, inputs: dict, used: dict | None = None) -> str:
+    def invoke(self, prompt, inputs: dict, used: dict | None = None, exclude: Sequence[str] = ()) -> str:
         # Streamed, so the timeout counts silence, not total time: reasoning models think for a while.
-        return "".join(self.stream(prompt, inputs, used))
+        return "".join(self.stream(prompt, inputs, used, exclude))
 
-    def stream(self, prompt, inputs: dict, used: dict | None = None) -> Iterator[str]:
-        """Stream from the first model that starts writing. Once text is shown, there is no switching."""
+    def stream(
+        self, prompt, inputs: dict, used: dict | None = None, exclude: Sequence[str] = ()
+    ) -> Iterator[str]:
+        """Stream from the first model that starts writing. Once text is shown, there is no switching.
+        Models named in `exclude` are never used."""
+        candidates = [m for m in self.order() if m[0] not in exclude]
+        if not candidates:
+            raise NoModelLeft(f"no model left after excluding {', '.join(exclude)}")
         error = None
-        for name, llm in self.order():
+        for name, llm in candidates:
             words = (prompt | llm | StrOutputParser()).stream(inputs)
             start = []
             try:
@@ -186,7 +215,7 @@ class RagPipeline:
         else:
             models = [(settings.chat_models[0], llm)]
         self.router = ModelRouter(models)
-        self._embeddings_failed_at = -EMBEDDINGS_COOLDOWN
+        self.embedding_health = EmbeddingHealth()
         if judge_llm is None:
             judges = [
                 (
@@ -196,7 +225,7 @@ class RagPipeline:
                         base_url=settings.nvidia_base_url,
                         api_key=settings.nvidia_api_key,
                         temperature=0,
-                        timeout=20,
+                        timeout=settings.judge_timeout,
                         max_retries=0,
                     ),
                 )
@@ -217,16 +246,26 @@ class RagPipeline:
             return question  # searching with the question as asked is better than no answer
         return rewritten[: self.settings.max_question_chars] or question
 
-    def embed_question(self, question: str) -> list[float] | None:
-        """The question's embedding, or None while the embedding service is down."""
-        if time.monotonic() - self._embeddings_failed_at < EMBEDDINGS_COOLDOWN:
+    def _embed(self, call):
+        """Run an embedding call, or return None while the embedding service is down."""
+        if not self.embedding_health.available():
             return None
         try:
-            return self.embeddings.embed_query(question)
+            result = call()
         except Exception as error:
-            logging.getLogger("rag_app").warning("embedding failed: %s", type(error).__name__)
-            self._embeddings_failed_at = time.monotonic()
+            logging.getLogger("rag_app").warning("embedding failed, keyword search only: %s", type(error).__name__)
+            self.embedding_health.failed()
             return None
+        self.embedding_health.ok()
+        return result
+
+    def embed_question(self, question: str) -> list[float] | None:
+        """The question's embedding, or None while the embedding service is down."""
+        return self._embed(lambda: self.embeddings.embed_query(question))
+
+    def embed_chunks(self, chunks: Sequence[Chunk]) -> list[list[float]] | None:
+        """Embeddings for an uploaded PDF's chunks, or None while the embedding service is down."""
+        return self._embed(lambda: self.embeddings.embed_documents([c.content for c in chunks]))
 
     def retrieve(self, question: str, store=None, used: dict | None = None) -> list[Chunk]:
         """Search the shared documents, or another store such as a visitor's own PDF.
@@ -249,10 +288,16 @@ class RagPipeline:
             ANSWER_PROMPT, {"question": question, "sources": format_sources(chunks)}, used
         )
 
-    def check_answer(self, answer: str, chunks: Sequence[Chunk], used: dict | None = None) -> list[dict]:
+    def check_answer(
+        self, answer: str, chunks: Sequence[Chunk], used: dict | None = None, answered_by: str | None = None
+    ) -> list[dict]:
         """Ask a judge model whether each claim in the answer is backed by the sources it saw.
+
+        The model that wrote the answer (`answered_by`) never judges it. If no other judge is
+        configured, NoModelLeft is raised rather than letting a model check its own work.
         If `used` is given, the name of the judge model is put in it."""
-        judge = make_judge(ask=lambda inputs: self.judge_router.invoke(JUDGE_PROMPT, inputs, used))
+        exclude = (answered_by,) if answered_by else ()
+        judge = make_judge(ask=lambda inputs: self.judge_router.invoke(JUDGE_PROMPT, inputs, used, exclude))
         return judge(format_sources(chunks), answer)
 
     def answer(self, question: str) -> tuple[str, list[Chunk]]:

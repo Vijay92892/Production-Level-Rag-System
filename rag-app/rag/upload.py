@@ -102,12 +102,3 @@ def read_upload(name: str, data: bytes, settings: Settings) -> list[Chunk]:
         raise UploadError("This PDF has too much text. Please try a shorter one.")
     return chunks
 
-
-def build_store(chunks: Sequence[Chunk], embeddings) -> MemoryStore:
-    """Embed the chunks. If the embedding service is down, the PDF is still usable by keywords."""
-    try:
-        vectors = embeddings.embed_documents([c.content for c in chunks])
-    except Exception as error:
-        logging.getLogger("rag_app").warning("embedding failed, keyword search only: %s", type(error).__name__)
-        vectors = None
-    return MemoryStore(chunks, vectors)

@@ -2,12 +2,13 @@ import dataclasses
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from langchain_core.language_models import FakeListChatModel
 
 from ingest import find_files, ingest_file
 from rag.config import ConfigError
 from rag.db import Chunk
 from rag.documents import clean_text, make_chunks
-from rag.pipeline import NO_ANSWER, RagPipeline, cited_sources
+from rag.pipeline import NO_ANSWER, ModelRouter, NoModelLeft, RagPipeline, cited_sources
 
 
 @pytest.fixture
@@ -205,3 +206,59 @@ def test_small_talk_is_recognised_but_questions_are_not(message, kind):
     from rag.pipeline import small_talk
 
     assert small_talk(message) == kind
+
+
+# --- shared embedding health ---
+
+
+def test_an_upload_failure_makes_questions_skip_embeddings_too(pipeline, monkeypatch):
+    calls = []
+
+    def down(*_):
+        calls.append(1)
+        raise RuntimeError("DEGRADED function cannot be invoked")
+
+    monkeypatch.setattr(type(pipeline.embeddings), "embed_documents", down)
+    monkeypatch.setattr(type(pipeline.embeddings), "embed_query", down)
+    chunks = [Chunk("cv.pdf", 1, "Python and Go")]
+    assert pipeline.embed_chunks(chunks) is None
+    assert pipeline.embed_chunks(chunks) is None  # a second upload doesn't wait for the service
+    assert pipeline.embed_question("What languages?") is None
+    assert len(calls) == 1
+
+
+def test_embeddings_are_tried_again_after_the_cooldown(pipeline, monkeypatch):
+    original = type(pipeline.embeddings).embed_query
+    monkeypatch.setattr(type(pipeline.embeddings), "embed_query", lambda *_: 1 / 0)
+    assert pipeline.embed_question("hello there") is None
+    monkeypatch.setattr(type(pipeline.embeddings), "embed_query", original)
+    assert pipeline.embed_question("hello there") is None  # still resting
+    pipeline.embedding_health.failed_at -= pipeline.embedding_health.cooldown
+    assert pipeline.embed_question("hello there") is not None
+    assert pipeline.embedding_health.failed_at is None  # recovered
+
+
+# --- independent judge ---
+
+
+def judges(*names):
+    from tests.conftest import JUDGE_REPLY
+
+    return ModelRouter([(name, FakeListChatModel(responses=[JUDGE_REPLY])) for name in names])
+
+
+@pytest.mark.parametrize(
+    ("answered_by", "expected_judge"),
+    [("x/inkling-2-mini", "y/qwen"), ("n/nemotron", "x/inkling-2-mini"), (None, "x/inkling-2-mini")],
+)
+def test_the_judge_is_never_the_model_that_answered(pipeline, answered_by, expected_judge):
+    pipeline.judge_router = judges("x/inkling-2-mini", "y/qwen")
+    used = {}
+    claims = pipeline.check_answer("The router is fast [1].", [Chunk("a.txt", 1, "fast")], used, answered_by)
+    assert claims and used["model"] == expected_judge
+
+
+def test_no_check_when_the_only_judge_wrote_the_answer(pipeline):
+    pipeline.judge_router = judges("x/inkling-2-mini")
+    with pytest.raises(NoModelLeft):
+        pipeline.check_answer("The router is fast [1].", [Chunk("a.txt", 1, "fast")], {}, "x/inkling-2-mini")

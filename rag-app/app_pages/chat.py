@@ -12,8 +12,8 @@ import rag
 
 from rag.config import ConfigError, load_settings
 from rag.db import Store
-from rag.pipeline import NO_ANSWER, RagPipeline, cited_sources, small_talk
-from rag.upload import MemoryStore, UploadError, build_store, read_upload
+from rag.pipeline import NO_ANSWER, NoModelLeft, RagPipeline, cited_sources, small_talk
+from rag.upload import MemoryStore, UploadError, read_upload
 
 st.set_page_config(layout="wide")
 
@@ -90,6 +90,9 @@ def show_check(turn: dict) -> None:
             st.caption("Not checked: a new question came in before the check finished.")
         elif check == "error":
             st.caption("Couldn't check this answer right now. The free AI service may be busy.")
+        elif check == "no_judge":
+            st.caption("Not checked: the only judge model available is the one that wrote this answer, "
+                       "and a model shouldn't check its own work.")
         elif not claims:
             st.caption("The judge found no factual claims to check.")
         elif supported == len(claims):
@@ -157,7 +160,8 @@ def load_upload(file, slot) -> MemoryStore | None:
                 raise UploadError("The app has reached its free limit for today.")
             st.session_state.uploaded += 1
             with slot, st.spinner("Reading your PDF..."):
-                upload["store"] = build_store(chunks, pipeline.embeddings)
+                # None while the embedding service is down: the PDF is then searched by keywords.
+                upload["store"] = MemoryStore(chunks, pipeline.embed_chunks(chunks))
             log_event(
                 "upload_ready", chunks=len(chunks), seconds=round(time.perf_counter() - start, 1)
             )
@@ -334,14 +338,19 @@ elif question and question.strip():
                 check_start = time.perf_counter()
                 try:
                     judge_used = {}
-                    turn["check"] = pipeline.check_answer(answer, chunks, judge_used)
+                    turn["check"] = pipeline.check_answer(answer, chunks, judge_used, turn["model"])
                     turn["judge"] = judge_used.get("model")
                     log_event(
                         "answer_checked",
                         seconds=round(time.perf_counter() - check_start, 1),
                         claims=len(turn["check"]),
                         supported=sum(c["supported"] for c in turn["check"]),
+                        answer_model=turn["model"],
+                        judge_model=turn["judge"],
                     )
+                except NoModelLeft:
+                    log_event("check_skipped", reason="no_independent_judge", answer_model=turn["model"])
+                    turn["check"] = "no_judge"
                 except Exception as error:
                     log_event("check_failed", error=type(error).__name__)
                     turn["check"] = "error"

@@ -19,18 +19,14 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from langchain_openai import ChatOpenAI
 
-from rag.judge import make_judge
 from rag.config import load_settings
 from rag.db import Store
-from rag.pipeline import NO_ANSWER, RagPipeline, format_sources
-from rag.upload import build_store, read_upload
+from rag.pipeline import NO_ANSWER, RagPipeline
+from rag.upload import MemoryStore, read_upload
 
 HERE = Path(__file__).parent
 PASS_MARK = 0.9
-# A different company's model from the ones being tested (JUDGE_MODEL, see rag/config.py). It caught a
-# planted made-up claim and a wrong citation in a trial, as did the other judges tried.
 SAYS_NOT_IN_DOCS = re.compile(
     r"\b(don'?t|doesn'?t|do not|does not|no)\b.{0,60}\b(mention|say|specify|state|include|contain|"
     r"provide|list|information|details?)\b",
@@ -130,7 +126,8 @@ def main() -> int:
     resume = None
     if any(c["set"] == "resume" for c in cases):
         pdf = HERE / "data" / "sample_resume.pdf"
-        resume = build_store(read_upload(pdf.name, pdf.read_bytes(), settings), base.embeddings)
+        chunks = read_upload(pdf.name, pdf.read_bytes(), settings)
+        resume = MemoryStore(chunks, base.embed_chunks(chunks))
     for case in cases:
         start, WAITED[0] = time.perf_counter(), 0.0
         case["chunks"] = with_retries(
@@ -144,18 +141,15 @@ def main() -> int:
         names = settings.chat_models if args.models == "each" else tuple(args.models.split(","))
         configs = [(name, (name,)) for name in names]
 
-    judge = None
-    if args.judge:
-        judge = make_judge(
-            ChatOpenAI(model=settings.judge_models[0], base_url=settings.nvidia_base_url,
-                       api_key=settings.nvidia_api_key, temperature=0, timeout=120, max_retries=1)
-        )
+    judges_used = []
 
     report = []
     for label, models in configs:
         print(f"\n##### {label}")
         # A longer timeout than the app's: here we measure each model, not how fast the app hands over.
-        pipeline = RagPipeline(dataclasses.replace(settings, chat_models=models, model_timeout=45), store)
+        pipeline = RagPipeline(
+            dataclasses.replace(settings, chat_models=models, model_timeout=45, judge_timeout=120), store
+        )
         rows = []
         for case in cases:
             row = {
@@ -166,21 +160,27 @@ def main() -> int:
             }
             row["search_hit"] = row["unanswerable"] or any(p in row["pages_expected"] for p in row["pages_found"])
             start, WAITED[0] = time.perf_counter(), 0.0
+            used = {}
             try:
                 row["answer"] = with_retries(
-                    lambda: "".join(pipeline.stream_answer(case["question"], case["chunks"])), "answer"
+                    lambda: "".join(pipeline.stream_answer(case["question"], case["chunks"], used)), "answer"
                 )
                 row["correct"] = check_answer(case, row["answer"])
             except Exception as error:
                 row.update(answer="", correct=False, error=f"{type(error).__name__}: {str(error)[:200]}")
             row["seconds"] = round(case["search_seconds"] + time.perf_counter() - start - WAITED[0], 1)
 
-            if judge and row["answer"] and not refused(row["answer"]):
+            if args.judge and row["answer"] and not refused(row["answer"]):
                 time.sleep(args.pause)
+                # Same rule as the app: the model that wrote the answer never judges it.
+                judge_used = {}
                 try:
                     row["claims"] = with_retries(
-                        lambda: judge(format_sources(case["chunks"]), row["answer"]), "judge"
+                        lambda: pipeline.check_answer(row["answer"], case["chunks"], judge_used, used.get("model")),
+                        "judge",
                     )
+                    row["judge_model"] = judge_used.get("model")
+                    judges_used.append(row["judge_model"])
                     row["grounded"] = all(c["supported"] for c in row["claims"])
                 except Exception as error:
                     row["judge_error"] = f"{type(error).__name__}: {str(error)[:200]}"
@@ -217,7 +217,9 @@ def main() -> int:
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "embedding_model": settings.embedding_model,
             "top_k": settings.top_k,
-            "judge_model": settings.judge_models[0] if judge else None,
+            # The judge that checked most answers, and every judge used.
+            "judge_model": max(set(judges_used), key=judges_used.count) if judges_used else None,
+            "judge_models": sorted(set(judges_used)),
             "live_chain": list(settings.chat_models),
             "sets": sets,
             "spot_check": None,

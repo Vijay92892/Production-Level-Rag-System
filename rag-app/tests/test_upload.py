@@ -4,7 +4,7 @@ import io
 import pytest
 from pypdf import PdfReader, PdfWriter
 
-from rag.upload import MemoryStore, UploadError, build_store, read_upload
+from rag.upload import MemoryStore, UploadError, read_upload
 
 
 def make_pdf(*pages: str) -> bytes:
@@ -46,13 +46,13 @@ def test_upload_keeps_page_numbers_and_finds_exact_codes(pipeline, settings):
     data = make_pdf("The office opens at nine.", "Error E_42 means the disk is full.", "Goodbye.")
     chunks = read_upload("mine.pdf", data, settings)
     assert [c.page for c in chunks] == [1, 2, 3]
-    found = pipeline.retrieve("what is e_42?", build_store(chunks, pipeline.embeddings))
+    found = pipeline.retrieve("what is e_42?", MemoryStore(chunks, pipeline.embed_chunks(chunks)))
     assert (found[0].document, found[0].page) == ("mine.pdf", 2)
 
 
 def test_upload_is_not_saved_to_the_database(pipeline, settings):
     chunks = read_upload("mine.pdf", make_pdf("private text"), settings)
-    store = build_store(chunks, pipeline.embeddings)
+    store = MemoryStore(chunks, pipeline.embed_chunks(chunks))
     assert pipeline.retrieve("private", store)
     assert pipeline.store.list_documents() == [] and pipeline.retrieve("private") == []
 
