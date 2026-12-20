@@ -1,5 +1,7 @@
 # Ask the docs: a RAG chat app with tested answers
 
+[![Tests](https://github.com/Vijay92892/Production-Level-Rag-System/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Vijay92892/Production-Level-Rag-System/actions/workflows/tests.yml)
+
 A chat app that answers questions from PDF documents, cites the page each fact came from, and says
 "I couldn't find that" instead of guessing. A second AI model checks every answer against its sources,
 and the result is shown next to the answer. Visitors can also upload their own PDF and ask about it.
@@ -138,7 +140,8 @@ why the app has no reranker: there is almost nothing left for one to improve.
   failures, uploads) are saved to Postgres in the background, so a slow database never delays an answer.
   They hold event names, model names, timings and error types only, never questions or documents, and
   are deleted after 30 days. The Health page summarises them.
-- **Two kinds of tests:** 108 automated tests check the code offline; the evaluation run checks answer
+- **Two kinds of tests:** 108 automated tests check the code offline, and GitHub Actions runs them on
+  every push and pull request, before anything reaches the live app on `main`; the evaluation run checks answer
   quality against the real models.
 
 ## Repository layout
