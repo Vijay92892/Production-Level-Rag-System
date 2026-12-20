@@ -129,8 +129,9 @@ why the app has no reranker: there is almost nothing left for one to improve.
 - **Clean PDF text:** broken characters and icon-font bullets are repaired before embedding.
 - **Smooth deploys:** after a push to `main`, the running app loads the new code on the next page load,
   without a manual restart.
-- **The live check never blocks the answer:** it runs after the answer is shown. If the judge fails or the
-  visitor asks again before it finishes, the answer stays and the card says it wasn't checked.
+- **The live check never blocks the answer, and isn't lost:** it runs in a background thread after the
+  answer is shown, and its panel refreshes itself until the result arrives. Asking the next question
+  doesn't cancel it. If every judge fails, the answer stays and the panel says it couldn't be checked.
 - **Fast hand-over between models:** NVIDIA's free models sometimes stall without replying. A shared router
   gives each model 15 seconds to start, then tries the next, and remembers which one failed, so other
   visitors don't wait for it too: for 5 minutes it is tried last, as a last resort. The check panel shows which model answered and which one checked it.
@@ -149,7 +150,7 @@ why the app has no reranker: there is almost nothing left for one to improve.
   database never delays an answer and a burst of traffic can't start more threads. Only allow-listed
   fields are saved (event and model names, timings, counts, error types), never questions or documents,
   and events are deleted after 30 days. The Health page summarises them, with true medians.
-- **Two kinds of tests:** 131 automated tests check the code offline, and GitHub Actions runs them on
+- **Two kinds of tests:** 133 automated tests check the code offline, and GitHub Actions runs them on
   every push and pull request, before anything reaches the live app on `main`; the evaluation run checks answer
   quality against the real models.
 

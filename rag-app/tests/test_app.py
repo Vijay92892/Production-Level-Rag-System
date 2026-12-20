@@ -40,8 +40,22 @@ def with_document(pipeline, tmp_path):
     ingest_file(path, pipeline)
 
 
-def ask(app, text="How fast is the router?"):
-    return app.chat_input[0].set_value(text).run()
+def wait_for_checks(app, timeout=10.0):
+    """Answer checks run in a background thread; wait for them, then redraw like the page does."""
+    import time
+
+    if not any(t.get("check") == "pending" for t in app.session_state.turns):
+        return app  # nothing to wait for, so the page doesn't redraw either
+    deadline = time.monotonic() + timeout
+    while any(t.get("check") == "pending" for t in app.session_state.turns):
+        assert time.monotonic() < deadline, "an answer check never finished"
+        time.sleep(0.05)
+    return app.run()
+
+
+def ask(app, text="How fast is the router?", wait=True):
+    app.chat_input[0].set_value(text).run()
+    return wait_for_checks(app) if wait else app
 
 
 def test_answers_with_sources(app, with_document):
@@ -317,3 +331,42 @@ def test_each_cited_page_is_named_once(app, pipeline, tmp_path):
     ask(app, "When does the office open?")
     caption = next(c.value for c in app.caption if "the answer cited" in c.value)
     assert caption.count("mine.pdf p.1") == 1
+
+
+@pytest.fixture
+def slow_judge(pipeline, monkeypatch):
+    """A judge that waits until the test lets it answer."""
+    import threading
+
+    release = threading.Event()
+    claims = [{"claim": "The router is fast", "kind": "fact", "supported": True, "citation_ok": True}]
+
+    def check(answer, chunks, used=None, answered_by=None):
+        assert release.wait(10)
+        if used is not None:
+            used["model"] = "x/judge"
+        return claims
+
+    monkeypatch.setattr(pipeline, "check_answer", check)
+    yield release
+    release.set()
+
+
+def test_a_new_question_does_not_cancel_the_previous_check(app, with_document, slow_judge):
+    ask(app.run(), "How fast is the router?", wait=False)
+    assert any("Checking the answer" in c.value for c in app.caption)  # shown at once, judge still busy
+    ask(app, "Is it fast?", wait=False)  # asked while the first check is still running
+    assert [t["check"] for t in app.session_state.turns] == ["pending", "pending"]
+    slow_judge.set()
+    wait_for_checks(app)
+    assert all(isinstance(t["check"], list) for t in app.session_state.turns)
+    assert [m.value for m in app.metric if m.label == "Supported"] == ["1/1", "1/1"]
+    assert not any("Checking the answer" in c.value for c in app.caption)
+
+
+def test_a_check_that_never_returns_is_given_up(app, with_document, slow_judge):
+    ask(app.run(), wait=False)
+    app.session_state.turns[0]["check_started"] -= 1000  # as if it started long ago and got lost
+    app.run()
+    assert app.session_state.turns[0]["check"] == "error"
+    assert any("Couldn't check this answer" in c.value for c in app.caption)

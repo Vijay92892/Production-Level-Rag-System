@@ -1,6 +1,7 @@
 """The chat page. All RAG logic lives in the rag/ package."""
 
 import logging
+import threading
 import time
 from itertools import chain
 
@@ -85,8 +86,11 @@ def show_check(turn: dict) -> None:
         if refused(turn["answer"]):
             st.badge("Said it couldn't find this", icon=":material/block:", color="gray")
             st.caption("There are no claims to check. Refusing is right when the documents don't have the answer.")
+        elif check == "pending":
+            st.caption(":material/progress_activity: Checking the answer... You can keep asking: "
+                       "this panel fills in when the check is done.")
         elif check is None:
-            st.caption("Not checked: a new question came in before the check finished.")
+            st.caption("Not checked.")
         elif check == "error":
             st.caption("Couldn't check this answer right now. The free AI service may be busy.")
         elif check == "no_judge":
@@ -139,6 +143,52 @@ def show_check(turn: dict) -> None:
             st.caption(":orange[:material/warning:] Keyword search only: the meaning-based search service is down.")
 
 
+CHECK_REFRESH_SECONDS = 2
+CHECK_GIVE_UP_SECONDS = 120  # two judges with their timeouts finish long before this
+
+
+def run_check(turn: dict, chunks, pipeline: RagPipeline, log_event) -> None:
+    """Check an answer in a background thread, so a new question can't cancel it.
+
+    It only writes into the turn dict (no st.* calls: those don't work outside the page run).
+    The panel's fragment sees the result on its next refresh."""
+    start = time.perf_counter()
+    try:
+        judge_used = {}
+        claims = pipeline.check_answer(turn["answer"], chunks, judge_used, turn["model"])
+        turn["judge"] = judge_used.get("model")
+        log_event(
+            "answer_checked",
+            model=turn["judge"],
+            seconds=round(time.perf_counter() - start, 1),
+            claims=len(claims),
+            supported=sum(c["supported"] for c in claims),
+            opinions=sum(c.get("kind") == "opinion" for c in claims),
+            answer_model=turn["model"],
+        )
+        turn["check"] = claims  # last, so the panel never sees a half-finished result
+    except NoModelLeft:
+        log_event("check_skipped", reason="no_independent_judge", answer_model=turn["model"])
+        turn["check"] = "no_judge"
+    except Exception as error:
+        log_event("check_failed", error=type(error).__name__)
+        turn["check"] = "error"
+
+
+@st.fragment(run_every=CHECK_REFRESH_SECONDS)
+def show_pending_check(turn: dict) -> None:
+    """A panel that refreshes itself until its background check is done."""
+    if turn.get("check") == "pending" and time.monotonic() - turn["check_started"] > CHECK_GIVE_UP_SECONDS:
+        turn["check"] = "error"  # the thread was lost (for example, the server restarted)
+    if turn.get("check") != "pending":
+        st.rerun()  # done: redraw the page once, so the finished panel stops refreshing
+    show_check(turn)
+
+
+def show_check_panel(turn: dict) -> None:
+    (show_pending_check if turn.get("check") == "pending" else show_check)(turn)
+
+
 def write_answer(pieces, slot) -> str:
     """Show the answer as it streams. If a model breaks partway, its text is cleared and a
     backup model writes the whole answer again, so the visitor never keeps half an answer."""
@@ -163,7 +213,7 @@ def show_turn(turn: dict) -> None:
             st.markdown(turn["answer"])
             show_sources(turn["sources"])
     with right:
-        show_check(turn)
+        show_check_panel(turn)
 
 
 def load_upload(file, slot) -> MemoryStore | None:
@@ -358,10 +408,13 @@ elif question and question.strip():
         "keyword_only": used.get("keyword_only", False),
         "whole_document": used.get("whole_document", False),
         "restarts": used.get("restarts", 0),
-        "check": None,
+        # Refusals aren't checked. Everything else is checked in the background (see run_check).
+        "check": None if refused(answer) else "pending",
+        "check_started": time.monotonic(),
     }
-    # Saved before checking, so a new question that interrupts the check doesn't lose the answer.
     st.session_state.turns.append(turn)
+    if turn["check"] == "pending":
+        threading.Thread(target=run_check, args=(turn, chunks, pipeline, log_event), daemon=True).start()
     log_event(
         "question_answered",
         model=turn["model"],
@@ -376,26 +429,4 @@ elif question and question.strip():
     )
 
     with right:
-        if not refused(answer):
-            with st.spinner("Checking the answer..."):
-                check_start = time.perf_counter()
-                try:
-                    judge_used = {}
-                    turn["check"] = pipeline.check_answer(answer, chunks, judge_used, turn["model"])
-                    turn["judge"] = judge_used.get("model")
-                    log_event(
-                        "answer_checked",
-                        model=turn["judge"],
-                        seconds=round(time.perf_counter() - check_start, 1),
-                        claims=len(turn["check"]),
-                        supported=sum(c["supported"] for c in turn["check"]),
-                        opinions=sum(c.get("kind") == "opinion" for c in turn["check"]),
-                        answer_model=turn["model"],
-                    )
-                except NoModelLeft:
-                    log_event("check_skipped", reason="no_independent_judge", answer_model=turn["model"])
-                    turn["check"] = "no_judge"
-                except Exception as error:
-                    log_event("check_failed", error=type(error).__name__)
-                    turn["check"] = "error"
-        show_check(turn)
+        show_check_panel(turn)
