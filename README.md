@@ -141,7 +141,7 @@ why the app has no reranker: there is almost nothing left for one to improve.
   database never delays an answer and a burst of traffic can't start more threads. Only allow-listed
   fields are saved (event and model names, timings, counts, error types), never questions or documents,
   and events are deleted after 30 days. The Health page summarises them, with true medians.
-- **Two kinds of tests:** 121 automated tests check the code offline, and GitHub Actions runs them on
+- **Two kinds of tests:** 122 automated tests check the code offline, and GitHub Actions runs them on
   every push and pull request, before anything reaches the live app on `main`; the evaluation run checks answer
   quality against the real models.
 

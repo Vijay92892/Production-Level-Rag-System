@@ -249,16 +249,13 @@ class RagPipeline:
     def __init__(self, settings: Settings, store: Store, embeddings=None, llm=None, judge_llm=None):
         self.settings = settings
         self.store = store
-        self.embeddings = embeddings or NVIDIAEmbeddings(
-            model=settings.embedding_model,
-            api_key=settings.nvidia_api_key,
-            base_url=settings.nvidia_base_url,
-            truncate="END",
-        )
         if embeddings is None:
-            # The library waits 60 seconds by default and has no setting for it. Fail sooner,
-            # because search falls back to keywords when embeddings are down.
-            self.embeddings._client.timeout = settings.model_timeout
+            # Documents are sent in batches, which take longer than one question, so they get
+            # the longer timeout. Both are far below the library's default of 60 seconds.
+            self.embeddings = self._nvidia_embeddings(settings, settings.model_timeout)
+            self.query_embeddings = self._nvidia_embeddings(settings, settings.embedding_timeout)
+        else:
+            self.embeddings = self.query_embeddings = embeddings
         if llm is None:
             models = [
                 (
@@ -302,6 +299,18 @@ class RagPipeline:
         self.judge_router = ModelRouter(judges)
         self.judge_router.on_failure = self._model_failed("judge")
 
+    @staticmethod
+    def _nvidia_embeddings(settings: Settings, timeout: float) -> NVIDIAEmbeddings:
+        embeddings = NVIDIAEmbeddings(
+            model=settings.embedding_model,
+            api_key=settings.nvidia_api_key,
+            base_url=settings.nvidia_base_url,
+            truncate="END",
+        )
+        # The library has no setting for its timeout, so it is set on its client.
+        embeddings._client.timeout = timeout
+        return embeddings
+
     def _model_failed(self, role: str):
         def record(name: str, error: Exception, partway: bool) -> None:
             self.events("model_failed", model=name, role=role, error=type(error).__name__, partway=partway)
@@ -334,7 +343,7 @@ class RagPipeline:
 
     def embed_question(self, question: str) -> list[float] | None:
         """The question's embedding, or None while the embedding service is down."""
-        return self._embed(lambda: self.embeddings.embed_query(question))
+        return self._embed(lambda: self.query_embeddings.embed_query(question))
 
     def embed_chunks(self, chunks: Sequence[Chunk]) -> list[list[float]] | None:
         """Embeddings for an uploaded PDF's chunks, or None while the embedding service is down."""

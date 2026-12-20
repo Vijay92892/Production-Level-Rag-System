@@ -79,7 +79,8 @@ It answers 35 questions with every model and checks each answer with an AI judge
   valid JSON of the right shape counts as a failure),
   and the model that wrote an answer is never used to judge it. If a model breaks partway through an
   answer, the partial text is cleared and the next model writes the whole answer.
-- If the embedding service fails, search uses keywords only for 5 minutes and the page says so. Question
+- If the embedding service fails, or a question's embedding takes over `EMBEDDING_TIMEOUT` seconds
+  (default 5; uploads get `MODEL_TIMEOUT`), search uses keywords only for 5 minutes and the page says so. Question
   search and PDF uploads share this, so an outage costs at most one wait.
 - Hosted models get retired. If answers stop working, update `CHAT_MODELS`; if checks stop working, update `JUDGE_MODEL`. If you change
   `EMBEDDING_MODEL`, re-embed everything with `uv run ingest.py --reset <files>`.

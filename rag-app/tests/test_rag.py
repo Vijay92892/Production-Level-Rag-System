@@ -343,3 +343,11 @@ def test_when_every_judge_replies_badly_the_check_fails_with_a_value_error(pipel
     ])
     with pytest.raises(ValueError):  # shown as "Couldn't check", not as "no independent judge"
         pipeline.check_answer("The router is fast [1].", [Chunk("a.txt", 1, "fast")], {}, "other-model")
+
+
+def test_questions_get_a_shorter_embedding_timeout_than_uploads(settings, store):
+    import dataclasses
+
+    pipeline = RagPipeline(dataclasses.replace(settings, model_timeout=15, embedding_timeout=5), store)
+    assert pipeline.query_embeddings._client.timeout == 5
+    assert pipeline.embeddings._client.timeout == 15

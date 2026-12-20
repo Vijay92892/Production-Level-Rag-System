@@ -41,6 +41,9 @@ class Settings:
     judge_models: tuple[str, ...] = ("thinkingmachines/inkling-2-mini", "qwen/qwen4-35b-a3b")
     # Seconds a chat model may take to start answering before the next one is tried.
     model_timeout: float = 15
+    # Seconds to wait for a question's embedding (normally about 1.5s). When it's down, search
+    # falls back to keywords, so a short wait matters more than catching a slow reply.
+    embedding_timeout: float = 5
     # Seconds a judge model may stay silent. Judging writes JSON for every claim, so it gets longer.
     judge_timeout: float = 20
 
@@ -74,4 +77,5 @@ def load_settings() -> Settings:
         session_upload_limit=int(os.getenv("SESSION_UPLOAD_LIMIT", "3")),
         judge_models=tuple(m.strip() for m in judges.split(",") if m.strip()),
         model_timeout=float(os.getenv("MODEL_TIMEOUT", "15")),
+        embedding_timeout=float(os.getenv("EMBEDDING_TIMEOUT", "5")),
     )
