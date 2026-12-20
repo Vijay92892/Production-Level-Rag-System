@@ -13,7 +13,7 @@ from langchain_openai import ChatOpenAI
 from rag.config import Settings
 from rag.db import Chunk, Store
 from rag.events import EventLog
-from rag.judge import JUDGE_PROMPT, make_judge
+from rag.judge import JUDGE_PROMPT, parse_verdict
 
 # The library warns about embedding models newer than its built-in list. They work fine.
 warnings.filterwarnings("ignore", message=".*type is unknown and inference may fail.*")
@@ -123,9 +123,35 @@ class ModelRouter:
         else:
             self.failed_at[name] = time.monotonic()
 
-    def invoke(self, prompt, inputs: dict, used: dict | None = None, exclude: Sequence[str] = ()) -> str:
-        # Streamed, so the timeout counts silence, not total time: reasoning models think for a while.
-        return join_stream(self.stream(prompt, inputs, used, exclude))
+    def invoke(self, prompt, inputs: dict, used: dict | None = None, exclude: Sequence[str] = (), validate=None):
+        """The complete reply of the first model that gives one.
+
+        With `validate`, the reply is passed through it and its result returned. A reply it
+        rejects (ValueError, for example broken JSON) counts as that model failing, and the next
+        model is asked. If every model's reply is rejected, the last ValueError is raised."""
+        skip, rejected = list(exclude), None
+        while True:
+            attempt = {}
+            try:
+                # Streamed, so the timeout counts silence, not total time: reasoning models think a while.
+                text = join_stream(self.stream(prompt, inputs, attempt, skip))
+            except NoModelLeft:
+                if rejected is not None:
+                    raise rejected from None
+                raise
+            name = attempt["model"]
+            try:
+                result = text if validate is None else validate(text)
+            except ValueError as error:
+                self._result(name, False)
+                if self.on_failure is not None:
+                    self.on_failure(name, error, False)
+                skip.append(name)
+                rejected = error
+                continue
+            if used is not None:
+                used.update(attempt)
+            return result
 
     def stream(
         self, prompt, inputs: dict, used: dict | None = None, exclude: Sequence[str] = ()
@@ -347,8 +373,10 @@ class RagPipeline:
         configured, NoModelLeft is raised rather than letting a model check its own work.
         If `used` is given, the name of the judge model is put in it."""
         exclude = (answered_by,) if answered_by else ()
-        judge = make_judge(ask=lambda inputs: self.judge_router.invoke(JUDGE_PROMPT, inputs, used, exclude))
-        return judge(format_sources(chunks), answer)
+        # A judge whose reply isn't valid JSON of the right shape counts as failed: the next one checks.
+        return self.judge_router.invoke(
+            JUDGE_PROMPT, {"sources": format_sources(chunks), "answer": answer}, used, exclude, parse_verdict
+        )
 
     def answer(self, question: str) -> tuple[str, list[Chunk]]:
         chunks = self.retrieve(question)

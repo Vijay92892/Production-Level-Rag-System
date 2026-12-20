@@ -12,6 +12,7 @@ from evals.run import check_answer, load_cases, summarize
         ('{"claims": [{"claim": "a", "supported": true, "citation_ok": null}]}', [True]),
         ('<think>hmm {not json}</think>```json\n{"claims": [{"claim": "a", "supported": false, "citation_ok": false}]}\n```', [False]),
         ('Sure! {"claims": []} Hope this helps.', []),
+        ('{"claims": [{"claim": "a", "supported": true}]}', [True]),  # no citation_ok: same as null
     ],
 )
 def test_judge_reply_is_read_despite_extra_text(reply, supported):
@@ -20,10 +21,20 @@ def test_judge_reply_is_read_despite_extra_text(reply, supported):
 
 @pytest.mark.parametrize(
     "reply",
-    ["no json here", '{"claims": "x"}', '{"claims": [{"claim": "a", "supported": "yes", "citation_ok": null}]}'],
+    [
+        "no json here",
+        '{"claims": "x"}',
+        '{"claims": [{"claim": "a", "supported": "yes", "citation_ok": null}]}',
+        '{"verdict": []}',  # no claims list
+        '{"claims": [{"claim": "a", "supported": true, "citation_ok": null',  # cut off
+        '{"claims": ["a claim as plain text"]}',
+        '{"claims": [{"claim": "", "supported": true, "citation_ok": true}]}',
+        '{"claims": [{"supported": true, "citation_ok": true}]}',
+        '[{"claim": "a", "supported": true, "citation_ok": true}]',
+    ],
 )
 def test_broken_judge_replies_are_rejected(reply):
-    with pytest.raises((ValueError, KeyError)):
+    with pytest.raises(ValueError):
         parse_verdict(reply)
 
 

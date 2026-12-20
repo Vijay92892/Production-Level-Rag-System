@@ -315,3 +315,31 @@ def test_the_judge_also_survives_a_judge_that_breaks_partway(pipeline):
     used = {}
     assert pipeline.check_answer("The router is fast [1].", [Chunk("a.txt", 1, "fast")], used)
     assert used["model"] == "j2"
+
+
+# --- judges whose reply is broken ---
+
+
+def test_a_judge_with_broken_json_hands_the_check_to_the_next_judge(pipeline):
+    from tests.conftest import JUDGE_REPLY
+
+    failures = []
+    pipeline.judge_router = ModelRouter([
+        ("j1", FakeListChatModel(responses=["Sure! The claims look fine."])),
+        ("j2", FakeListChatModel(responses=[JUDGE_REPLY])),
+    ])
+    pipeline.judge_router.on_failure = lambda name, error, partway: failures.append((name, type(error).__name__))
+    used = {}
+    claims = pipeline.check_answer("The router is fast [1].", [Chunk("a.txt", 1, "fast")], used)
+    assert claims[0]["supported"] is True and used["model"] == "j2"
+    assert failures == [("j1", "ValueError")]
+    assert [name for name, _ in pipeline.judge_router.order()] == ["j2", "j1"]  # j1 rests
+
+
+def test_when_every_judge_replies_badly_the_check_fails_with_a_value_error(pipeline):
+    pipeline.judge_router = ModelRouter([
+        ("j1", FakeListChatModel(responses=["not json"])),
+        ("j2", FakeListChatModel(responses=['{"claims": "x"}'])),
+    ])
+    with pytest.raises(ValueError):  # shown as "Couldn't check", not as "no independent judge"
+        pipeline.check_answer("The router is fast [1].", [Chunk("a.txt", 1, "fast")], {}, "other-model")

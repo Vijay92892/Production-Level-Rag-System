@@ -27,7 +27,7 @@ and the result is shown next to the answer. Visitors can also upload their own P
 - **Keeps working when a model fails.** If a model errors, hits the free API limit, or says nothing for
   15 seconds, the app moves to the next one, and moves the failing model to the back of the line for
   5 minutes (it is only tried again sooner if every other model fails too).
-  The judge has backups too. If the embedding service is down, search falls back to keywords only.
+  The judge has backups too, and a judge whose reply isn't valid JSON hands the check to the next one. If the embedding service is down, search falls back to keywords only.
 - **Publishes its own test results.** The Evaluation page shows how accurate each model is (see below).
 - **Shows how it's doing live.** The Health page shows answers, wait times, how often a backup model
   stepped in, and failures, from real visits.
@@ -140,7 +140,7 @@ why the app has no reranker: there is almost nothing left for one to improve.
   failures, uploads) are saved to Postgres in the background, so a slow database never delays an answer.
   They hold event names, model names, timings and error types only, never questions or documents, and
   are deleted after 30 days. The Health page summarises them.
-- **Two kinds of tests:** 108 automated tests check the code offline, and GitHub Actions runs them on
+- **Two kinds of tests:** 117 automated tests check the code offline, and GitHub Actions runs them on
   every push and pull request, before anything reaches the live app on `main`; the evaluation run checks answer
   quality against the real models.
 

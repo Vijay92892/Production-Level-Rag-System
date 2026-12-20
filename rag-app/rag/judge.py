@@ -3,7 +3,6 @@
 import json
 import re
 
-from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
 JUDGE_PROMPT = ChatPromptTemplate.from_messages(
@@ -24,35 +23,33 @@ JUDGE_PROMPT = ChatPromptTemplate.from_messages(
 )
 
 
+MAX_CLAIMS = 50  # far more than any answer here has; more means the judge went off the rails
+
+
 def parse_verdict(text: str) -> list[dict]:
-    """Read the judge's JSON, even with reasoning text or code fences around it."""
+    """Read the judge's JSON, even with reasoning text or code fences around it.
+
+    Anything that doesn't match the expected shape exactly raises ValueError, so the caller
+    can hand the check to another judge instead of showing a wrong verdict."""
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
         raise ValueError("no JSON in judge reply")
-    claims = json.loads(text[start : end + 1])["claims"]
-    if not isinstance(claims, list):
-        raise ValueError("claims is not a list")
+    data = json.loads(text[start : end + 1])  # JSONDecodeError is a ValueError
+    if not isinstance(data, dict) or not isinstance(data.get("claims"), list):
+        raise ValueError("reply has no list of claims")
+    if len(data["claims"]) > MAX_CLAIMS:
+        raise ValueError("too many claims")
     cleaned = []
-    for claim in claims:
+    for claim in data["claims"]:
+        if not isinstance(claim, dict):
+            raise ValueError("claim is not an object")
+        words = claim.get("claim")
+        if not isinstance(words, str) or not words.strip():
+            raise ValueError("claim has no text")
+        # A missing citation_ok means the same as null: the claim has no citation.
         if not isinstance(claim.get("supported"), bool) or claim.get("citation_ok") not in (True, False, None):
             raise ValueError("claim has wrong field types")
-        cleaned.append(
-            {"claim": str(claim["claim"]), "supported": claim["supported"], "citation_ok": claim["citation_ok"]}
-        )
+        cleaned.append({"claim": words.strip(), "supported": claim["supported"], "citation_ok": claim.get("citation_ok")})
     return cleaned
 
-
-def make_judge(llm=None, ask=None):
-    """A judge from one chat model, or from `ask`, a function that sends the prompt's inputs
-    to a model and returns its reply (the app uses that to hand over between judge models)."""
-    if ask is None:
-        ask = (JUDGE_PROMPT | llm | StrOutputParser()).invoke
-
-    def judge(sources: str, answer: str) -> list[dict]:
-        try:
-            return parse_verdict(ask({"sources": sources, "answer": answer}))
-        except ValueError:  # one retry: judges sometimes break their JSON
-            return parse_verdict(ask({"sources": sources, "answer": answer}))
-
-    return judge
