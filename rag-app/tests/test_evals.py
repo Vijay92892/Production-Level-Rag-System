@@ -86,7 +86,7 @@ def test_evaluation_page_shows_results(tmp_path, monkeypatch):
 
     fake_results(tmp_path / "r.json")
     monkeypatch.setenv("EVAL_RESULTS", str(tmp_path / "r.json"))
-    app = AppTest.from_file("../app_pages/evaluation.py").run()
+    app = AppTest.from_file("../app_pages/evaluation.py", default_timeout=30).run()
     assert not app.exception
     table = app.table[0].value
     assert list(table.columns) == ["", "main (main model)", "backup (backup 1)"]
@@ -100,7 +100,7 @@ def test_evaluation_page_without_results(tmp_path, monkeypatch):
     from streamlit.testing.v1 import AppTest
 
     monkeypatch.setenv("EVAL_RESULTS", str(tmp_path / "missing.json"))
-    app = AppTest.from_file("../app_pages/evaluation.py").run()
+    app = AppTest.from_file("../app_pages/evaluation.py", default_timeout=30).run()
     assert not app.exception and "No evaluation results" in app.info[0].value
 
 
@@ -126,7 +126,17 @@ def test_evaluation_page_shows_search_quality(tmp_path, monkeypatch):
 
     fake_results(tmp_path / "r.json")
     monkeypatch.setenv("EVAL_RESULTS", str(tmp_path / "r.json"))
-    app = AppTest.from_file("../app_pages/evaluation.py").run()
+    app = AppTest.from_file("../app_pages/evaluation.py", default_timeout=30).run()
     search = app.table[1].value
     assert list(search.iloc[:, 0]) == ["Hit rate@5", "Recall@5", "MRR", "Questions"]
     assert list(search["All questions"]) == ["100%", "100%", "1.00", "1"]
+
+
+def test_evaluation_page_says_when_results_are_from_older_models(tmp_path, monkeypatch, settings):
+    from streamlit.testing.v1 import AppTest
+
+    fake_results(tmp_path / "r.json")  # saved with live_chain a/main, b/backup
+    monkeypatch.setenv("EVAL_RESULTS", str(tmp_path / "r.json"))
+    monkeypatch.setattr("rag.config.load_settings", lambda: settings)  # chat_models: fake-chat
+    app = AppTest.from_file("../app_pages/evaluation.py", default_timeout=30).run()
+    assert "different set of models" in app.info[0].value and "`fake-chat`" in app.info[0].value

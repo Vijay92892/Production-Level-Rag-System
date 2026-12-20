@@ -23,7 +23,8 @@ and the result is shown next to the answer. Visitors can also upload their own P
   and is never saved.
 - **Handles follow-up questions.** "How do I install it?" is rewritten into a full question before searching.
 - **Keeps working when a model fails.** If a model errors, hits the free API limit, or says nothing for
-  15 seconds, the app moves to the next one, and skips the failing model for the next 5 minutes.
+  15 seconds, the app moves to the next one, and moves the failing model to the back of the line for
+  5 minutes (it is only tried again sooner if every other model fails too).
   The judge has backups too. If the embedding service is down, search falls back to keywords only.
 - **Publishes its own test results.** The Evaluation page shows how accurate each model is (see below).
 - **Shows how it's doing live.** The Health page shows answers, wait times, how often a backup model
@@ -59,6 +60,12 @@ flowchart LR
 Besides the live check on each answer, the app is tested on a fixed set of 35 questions, using the same AI judge. The results are
 saved in the repository and shown on the live site's
 [Evaluation page](https://appuction-level-rag-system-dekkcdqf4povz2d59ostud.streamlit.app/evaluation).
+
+> **These results are from the run on 18 Dec 2026, with the model lineup of that time.** NVIDIA's free
+> API then retired or stalled some of those models, and the app now uses `nemotron-3.5-super-vl` as its
+> main model, with `minimax-m3.1-flash`, `nemotron-3-ultra` and `inkling-2-mini` as backups. A new run
+> with the current lineup will replace this table once NVIDIA's embedding service is back (it is down
+> at the time of writing, and a run without it would only measure the keyword-search fallback).
 
 | | minimax-m3.1-flash (main) | nemotron-3.5-bolt-e4b (backup 1) | nemotron-3-ultra (backup 2) |
 |---|---|---|---|
@@ -116,7 +123,7 @@ why the app has no reranker: there is almost nothing left for one to improve.
   visitor asks again before it finishes, the answer stays and the card says it wasn't checked.
 - **Fast hand-over between models:** NVIDIA's free models sometimes stall without replying. A shared router
   gives each model 15 seconds to start, then tries the next, and remembers which one failed, so other
-  visitors don't wait for it too. The check panel shows which model answered and which one checked it.
+  visitors don't wait for it too: for 5 minutes it is tried last, as a last resort. The check panel shows which model answered and which one checked it.
 - **No half answers:** if a model breaks partway through an answer, its text is cleared and a backup
   writes the whole answer again. A model only counts as healthy once it finishes an answer.
 - **Search survives an embedding outage:** if NVIDIA's embedding model is down, questions and uploaded
@@ -131,7 +138,7 @@ why the app has no reranker: there is almost nothing left for one to improve.
   failures, uploads) are saved to Postgres in the background, so a slow database never delays an answer.
   They hold event names, model names, timings and error types only, never questions or documents, and
   are deleted after 30 days. The Health page summarises them.
-- **Two kinds of tests:** 107 automated tests check the code offline; the evaluation run checks answer
+- **Two kinds of tests:** 108 automated tests check the code offline; the evaluation run checks answer
   quality against the real models.
 
 ## Repository layout

@@ -74,7 +74,8 @@ It answers 35 questions with every model and checks each answer with an AI judge
 - Each question makes one extra API call to check the answer (`JUDGE_MODEL`, a comma-separated list tried in order). Refusals are not checked.
 - `DAILY_QUESTION_LIMIT` caps total use across all visitors. The per-visit limit resets on page refresh.
 - Chat models are tried in order. One that fails or says nothing for `MODEL_TIMEOUT` seconds (default 15)
-  is skipped for 5 minutes, so visitors aren't kept waiting by a stuck model. Judge models work the same way,
+  goes to the back of the line for 5 minutes, so visitors aren't kept waiting by a stuck model. It is
+  only tried sooner if every other model fails too. Judge models work the same way,
   and the model that wrote an answer is never used to judge it. If a model breaks partway through an
   answer, the partial text is cleared and the next model writes the whole answer.
 - If the embedding service fails, search uses keywords only for 5 minutes and the page says so. Question

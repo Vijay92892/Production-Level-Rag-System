@@ -35,6 +35,20 @@ st.caption(
     f"each answered by {len(data['models'])} AI models · checked by an AI judge"
 )
 
+try:
+    from rag.config import load_settings
+
+    current = list(load_settings().chat_models)
+except Exception:
+    current = None  # settings can't be read (for example, in tests): skip the comparison
+if current and current != data["live_chain"]:
+    st.info(
+        f"These results are from {data['generated_at'][:10]}, when the app used a different set of "
+        "models. Some of them have since been retired or stalled on the free API. The app now uses "
+        + ", ".join(f"`{m.split('/')[-1]}`" for m in current)
+        + ", and a new run will replace these results."
+    )
+
 st.subheader("Results")
 columns = {}
 for model in data["models"]:
