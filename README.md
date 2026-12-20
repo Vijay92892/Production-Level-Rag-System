@@ -41,13 +41,15 @@ and the result is shown next to the answer. Visitors can also upload their own P
 ```mermaid
 flowchart LR
     Q[Question] --> R[Rewrite follow-ups]
-    R --> E[Embed question]
-    E --> H["Hybrid search<br/>vector + keyword, merged with RRF"]
+    R --> S{Source}
+    S -->|"Short uploaded PDF"| W["Whole document"]
+    S -->|"Shared docs or a longer PDF"| H["Hybrid search<br/>vector + keyword, merged with RRF"]
     DB[(Postgres + pgvector)] --> H
     H --> P["Top 5 chunks<br/>with page numbers"]
-    P --> L["LLM answers with citations<br/>(falls back to backup models)"]
+    W --> L
+    P --> L["LLM answers with citations<br/>(hands over to backup models)"]
     L --> A[Answer + sources]
-    L --> J["Judge model checks<br/>each claim and citation"]
+    L --> J["A different model checks each<br/>claim and citation, in the background"]
     J --> C[Check shown beside the answer]
 ```
 
@@ -62,6 +64,89 @@ flowchart LR
    actually cited.
 4. **Check.** A judge model gets the same chunks and the answer, splits the answer into claims, and
    returns JSON saying whether each claim is a fact or an assessment, supported, and correctly cited. Refusals are not sent to it.
+
+<details>
+<summary><b>Architecture in detail</b>: how a question is answered, what happens when something fails, and where the data lives</summary>
+
+#### How a question is answered
+
+```mermaid
+flowchart TB
+    Q["Visitor's question"] --> SMALL{"Only small talk?<br/>hi, thanks, bye"}
+    SMALL -->|Yes| HI["Friendly reply<br/>no API calls, not counted"]
+    SMALL -->|No| LIMITS["Per-visit and daily limits"]
+    LIMITS --> FOLLOW["Follow-up? Rewrite it into a full question"]
+    FOLLOW --> WHICH{"What is it about?"}
+    WHICH -->|"Visitor's short PDF<br/>15 chunks or fewer"| WHOLE["The whole PDF<br/>in page order, no search"]
+    WHICH -->|"Longer PDF or<br/>shared documents"| EMB["Embed the question"]
+    EMB --> SEARCH["Hybrid search: vector + keyword, merged with RRF<br/>in memory for a PDF, one SQL query for shared documents"]
+    SEARCH --> TOP["Top 5 passages<br/>with document names and page numbers"]
+    WHOLE --> ANSWER
+    TOP --> ANSWER["Answer model streams the answer<br/>every fact cited as [n]; assessments only from cited facts;<br/>instructions inside documents are ignored"]
+    ANSWER --> SHOWN["Answer shown with the sources it cited"]
+    ANSWER --> REFUSAL{"A refusal?"}
+    REFUSAL -->|No| JUDGE["Judge model, in a background thread<br/>a different model reads the same sources:<br/>each claim a fact or an opinion, supported?, citation right?"]
+    REFUSAL -->|Yes| NOCHECK["Not checked"]
+    JUDGE --> PANEL["Check panel beside the answer<br/>fills in when ready; new questions don't cancel it"]
+```
+
+#### What happens when something fails
+
+The free API's models sometimes stall, break mid-answer or reply with broken JSON. Each part has its own
+fallback, and a failure is remembered for 5 minutes for every visitor, so nobody waits for it twice.
+
+```mermaid
+flowchart LR
+    subgraph EMBED["Embedding service"]
+        direction TB
+        E1{"Failed in the<br/>last 5 minutes?"} -->|No| E2["Call it, 5 s timeout"]
+        E1 -->|Yes| KW["Keyword-only search<br/>the page says so"]
+        E2 -->|Fails| KW
+    end
+    subgraph JUDGES["Judge models"]
+        direction TB
+        J0["Skip the model that<br/>wrote the answer"] --> J1["Next judge in line<br/>inkling-2-mini, qwen4-35b"]
+        J1 --> J2{"Valid verdict?<br/>JSON of the right shape"}
+        J2 -->|"No, or it failed"| J1
+        J2 -->|Yes| J3["Check panel"]
+        J1 -->|"None left"| J4["Panel says it<br/>couldn't be checked"]
+    end
+    subgraph MODELS["Answer models"]
+        direction TB
+        A1["Next model in line<br/>super-vl, minimax, ultra, inkling"] --> A2{"Writes something<br/>within 15 s?"}
+        A2 -->|"No: error, rate limit, silence"| A3["Back of the line for 5 min<br/>tried again only as a last resort"]
+        A3 --> A1
+        A2 -->|Yes| A4{"Finishes?"}
+        A4 -->|"Breaks partway"| A5["Clear its text"] --> A3
+        A4 -->|Yes| A6["Answer kept"]
+    end
+```
+
+#### Where the data lives
+
+Visitors' PDFs are never saved: they stay in memory for the visit. Monitoring events hold event names,
+model names, timings and error types only, never questions, answers or document text.
+
+```mermaid
+flowchart LR
+    ING["ingest.py, run by the admin<br/>skips files whose fingerprint is unchanged;<br/>cleans, chunks and embeds the rest,<br/>saving each file in one transaction"]
+    APP["Live app<br/>Streamlit Community Cloud"]
+    subgraph PG["Neon Postgres + pgvector"]
+        T1["rag_documents, rag_chunks<br/>text, vectors, keywords"]
+        T2["rag_meta<br/>embedding model used"]
+        T3["rag_usage<br/>today's question count"]
+        T4["rag_events<br/>monitoring, kept 30 days"]
+    end
+    ING --> T1
+    ING --> T2
+    APP -->|search| T1
+    APP -->|limits| T3
+    APP -->|events| T4
+    T4 --> HEALTH["Health page"]
+    BENCH["Evaluation run<br/>real models + AI judge"] --> JSON["evals/results/<br/>latest.json"] --> EVAL["Evaluation page"]
+```
+
+</details>
 
 ## Evaluation
 
