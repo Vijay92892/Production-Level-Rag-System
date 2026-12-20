@@ -271,6 +271,12 @@ class Store:
                 "GROUP BY 1, 2 ORDER BY 3 DESC",
                 {"days": days},
             ).fetchall()
+            overall = conn.execute(
+                "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY (detail->>'first_seconds')::real), "
+                "percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds) "
+                f"FROM rag_events WHERE event = 'question_answered' AND {since}",
+                {"days": days},
+            ).fetchone()
             judges = conn.execute(
                 "SELECT model, count(*), percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds) "
                 f"FROM rag_events WHERE event = 'answer_checked' AND {since} GROUP BY model ORDER BY 2 DESC",
@@ -278,6 +284,9 @@ class Store:
             ).fetchall()
         return {
             "counts": counts,
+            # Middle values across every answer, not averages of each model's middle value.
+            "median_first_seconds": overall[0],
+            "median_seconds": overall[1],
             "answers": [
                 {"model": m, "answers": n, "median_seconds": s, "median_first_seconds": f,
                  "keyword_only": k, "restarted": r}

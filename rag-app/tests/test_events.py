@@ -141,3 +141,49 @@ def test_health_page_with_no_visits(store, settings, monkeypatch):
     rag.loaded_version = "test"
     page = AppTest.from_file(HEALTH, default_timeout=30).run()
     assert not page.exception and "No visits" in page.info[0].value
+
+
+def test_only_allowed_fields_are_saved_and_text_is_cut_short(store):
+    log = EventLog(store)
+    log("question_failed", model="m" * 200, error="E" * 200, question="my bank password is 1234")
+    rows = wait_for_events(store, 1)
+    event, model, _, detail = rows[0]
+    assert "question" not in detail and "1234" not in detail
+    assert len(model) == 80 and '"error": "' + "E" * 80 + '"' in detail
+
+
+def test_many_events_use_one_writer_thread(store):
+    import threading
+
+    log = EventLog(store)
+    before = threading.active_count()
+    for i in range(50):
+        log("small_talk")
+    assert threading.active_count() <= before + 1
+    assert len(wait_for_events(store, 50)) == 50
+
+
+def test_a_full_queue_drops_events_instead_of_waiting():
+    import threading
+
+    release = threading.Event()
+
+    class Slow:
+        def record_event(self, *_):
+            release.wait(5)
+
+    log = EventLog(Slow(), queue_size=2)
+    start = time.monotonic()
+    for _ in range(10):
+        log("small_talk")
+    assert time.monotonic() - start < 1  # the app never waits for the database
+    assert log.dropped >= 7
+    release.set()
+
+
+def test_health_uses_the_true_median_across_all_answers(store):
+    for model, first in (("main", 1.0), ("main", 2.0), ("backup", 10.0)):
+        store.record_event("question_answered", model, first + 1, {"first_seconds": first})
+    s = store.event_summary(7)
+    # The average of per-model medians would be (1.5 * 2 + 10) / 3 = 4.3.
+    assert s["median_first_seconds"] == 2.0

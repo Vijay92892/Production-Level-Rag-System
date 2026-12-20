@@ -66,12 +66,6 @@ by_main = sum(a["answers"] for a in data["answers"] if a["model"] == chat_models
 checked = counts.get("answer_checked", 0)
 check_attempts = checked + counts.get("check_failed", 0) + counts.get("check_skipped", 0)
 answer_failures = sum(f["failures"] for f in data["failures"] if f["role"] == "answer")
-all_answers = [a for a in data["answers"] if a["median_first_seconds"] is not None]
-# A weighted middle value across models is close enough for a summary tile.
-first_words = (
-    sum(a["median_first_seconds"] * a["answers"] for a in all_answers) / sum(a["answers"] for a in all_answers)
-    if all_answers else None
-)
 
 def tiles(*metrics) -> None:
     """Metric tiles two per row, so they line up on wide and narrow screens."""
@@ -83,8 +77,8 @@ def tiles(*metrics) -> None:
 st.subheader("Answers")
 tiles(
     ("Questions answered", answered, None),
-    ("Typical wait for first words", seconds(first_words),
-     "Average of each model's median time from sending a question to the first words"),
+    ("Median wait for first words", seconds(data["median_first_seconds"]),
+     "Half of all answers started sooner than this, counting every answer from every model"),
     ("Answered by the main model", percent(by_main, answered),
      "The rest were answered by a backup because the main model failed or was resting"),
     ("Answers checked by the judge", percent(checked, check_attempts), "Refusals and small talk are not checked"),
