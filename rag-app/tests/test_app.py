@@ -6,6 +6,8 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
+from tests.helpers import finish_background_work
+
 from ingest import ingest_file
 from tests.test_upload import make_pdf
 
@@ -19,6 +21,7 @@ def app(pipeline, settings, monkeypatch):
     st.cache_resource.clear()
     st.cache_data.clear()
     yield AppTest.from_file(APP, default_timeout=30)
+    finish_background_work(pipeline)
     st.cache_resource.clear()
     st.cache_data.clear()
 

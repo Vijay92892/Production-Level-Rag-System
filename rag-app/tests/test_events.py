@@ -7,6 +7,8 @@ import pytest
 from langchain_core.language_models import FakeListChatModel
 from streamlit.testing.v1 import AppTest
 
+from tests.helpers import finish_background_work
+
 from rag.events import EventLog
 from rag.pipeline import ModelRouter
 
@@ -91,6 +93,7 @@ def app(pipeline, settings, monkeypatch):
     st.cache_resource.clear()
     st.cache_data.clear()
     yield AppTest.from_file(APP, default_timeout=30)
+    finish_background_work(pipeline)
     st.cache_resource.clear()
     st.cache_data.clear()
 

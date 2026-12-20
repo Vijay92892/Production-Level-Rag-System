@@ -414,7 +414,9 @@ elif question and question.strip():
     }
     st.session_state.turns.append(turn)
     if turn["check"] == "pending":
-        threading.Thread(target=run_check, args=(turn, chunks, pipeline, log_event), daemon=True).start()
+        threading.Thread(
+            target=run_check, args=(turn, chunks, pipeline, log_event), name="answer-check", daemon=True
+        ).start()
     log_event(
         "question_answered",
         model=turn["model"],

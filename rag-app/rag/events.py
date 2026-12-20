@@ -63,6 +63,17 @@ class EventLog:
             return
         self._start_writer()
 
+    def flush(self, timeout: float = 5.0) -> bool:
+        """Wait until every queued event is saved (or given up on). True if it finished in time."""
+        import time
+
+        deadline = time.monotonic() + timeout
+        while self._queue.unfinished_tasks:
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.02)
+        return True
+
     def _start_writer(self) -> None:
         with self._lock:
             if self._writer is None or not self._writer.is_alive():
