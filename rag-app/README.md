@@ -6,6 +6,7 @@ result is shown next to it. Visitors can also upload their own PDF.
 
 **How it works:** files are split into chunks and stored in Postgres with embeddings. Each question
 runs a hybrid search (meaning + exact keywords), and a language model answers from the best five chunks.
+A visitor's short PDF (up to `WHOLE_DOCUMENT_CHUNKS` chunks, default 15) is given to the model whole.
 
 | File | Job |
 |---|---|
@@ -51,7 +52,7 @@ To refresh the Evaluation page, run the full report and commit the results file:
 uv run python -m evals.run --models each --judge --save evals/results/latest.json
 ```
 
-It answers 35 questions with every model and checks each answer with an AI judge
+It answers 37 questions with every model and checks each answer with an AI judge
 (`JUDGE_MODEL`, a different model from the ones tested). Expect it to take a while on the free API.
 
 ## Deploy for free on Streamlit Community Cloud

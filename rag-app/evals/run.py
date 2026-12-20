@@ -131,9 +131,12 @@ def main() -> int:
         resume = MemoryStore(chunks, base.embed_chunks(chunks))
     for case in cases:
         start, WAITED[0] = time.perf_counter(), 0.0
+        used = {}
         case["chunks"] = with_retries(
-            lambda: base.retrieve(case["question"], resume if case["set"] == "resume" else None), "search"
+            lambda: base.retrieve(case["question"], resume if case["set"] == "resume" else None, used), "search"
         )
+        # A small PDF is given to the model whole, so there is no search to score for it.
+        case["whole_document"] = used.get("whole_document", False)
         case["search_seconds"] = time.perf_counter() - start - WAITED[0]
 
     if args.models == "live":
@@ -158,6 +161,7 @@ def main() -> int:
                 "unanswerable": bool(case.get("unanswerable")),
                 "pages_expected": case.get("pages", []),
                 "pages_found": [c.page for c in case["chunks"]],
+                "whole_document": case["whole_document"],
             }
             row["search_hit"] = row["unanswerable"] or any(p in row["pages_expected"] for p in row["pages_found"])
             start, WAITED[0] = time.perf_counter(), 0.0

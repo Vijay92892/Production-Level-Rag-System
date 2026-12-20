@@ -43,11 +43,30 @@ def locked_pdf() -> bytes:
 
 
 def test_upload_keeps_page_numbers_and_finds_exact_codes(pipeline, settings):
+    pipeline.settings = dataclasses.replace(settings, whole_document_chunks=0)  # searched, not read whole
     data = make_pdf("The office opens at nine.", "Error E_42 means the disk is full.", "Goodbye.")
     chunks = read_upload("mine.pdf", data, settings)
     assert [c.page for c in chunks] == [1, 2, 3]
     found = pipeline.retrieve("what is e_42?", MemoryStore(chunks, pipeline.embed_chunks(chunks)))
     assert (found[0].document, found[0].page) == ("mine.pdf", 2)
+
+
+def test_a_small_upload_is_read_whole_without_embeddings(pipeline, settings, monkeypatch):
+    monkeypatch.setattr(type(pipeline.embeddings), "embed_query", lambda *_: 1 / 0)  # must not be called
+    data = make_pdf("Projects: a RAG system.", "Projects: a QR scanner.", "Skills: Python.")
+    chunks = read_upload("cv.pdf", data, settings)
+    used = {}
+    found = pipeline.retrieve("Which project is the best?", MemoryStore(chunks, None), used)
+    assert [c.page for c in found] == [1, 2, 3]  # every page, in order, beyond top_k=3 if needed
+    assert used == {"keyword_only": False, "whole_document": True}
+    assert pipeline.embedding_health.available()
+
+
+def test_big_uploads_and_shared_documents_are_still_searched(pipeline, settings):
+    pipeline.settings = dataclasses.replace(settings, whole_document_chunks=2)
+    chunks = read_upload("long.pdf", make_pdf("one", "two", "three"), settings)
+    assert not pipeline.reads_whole(MemoryStore(chunks, None))
+    assert not pipeline.reads_whole(pipeline.store)
 
 
 def test_upload_is_not_saved_to_the_database(pipeline, settings):

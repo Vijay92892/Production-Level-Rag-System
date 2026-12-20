@@ -31,6 +31,9 @@ class Settings:
     daily_question_limit: int
     session_question_limit: int
     max_question_chars: int
+    # An uploaded PDF with at most this many chunks (about 1,000 characters each) is given to the
+    # model whole instead of searched, so questions about the whole document can be answered.
+    whole_document_chunks: int = 15
     # Limits for PDFs that visitors upload.
     upload_max_mb: int = 5
     upload_max_pages: int = 50
@@ -75,6 +78,7 @@ def load_settings() -> Settings:
         upload_max_pages=int(os.getenv("UPLOAD_MAX_PAGES", "50")),
         upload_max_chunks=int(os.getenv("UPLOAD_MAX_CHUNKS", "300")),
         session_upload_limit=int(os.getenv("SESSION_UPLOAD_LIMIT", "3")),
+        whole_document_chunks=int(os.getenv("WHOLE_DOCUMENT_CHUNKS", "15")),
         judge_models=tuple(m.strip() for m in judges.split(",") if m.strip()),
         model_timeout=float(os.getenv("MODEL_TIMEOUT", "15")),
         embedding_timeout=float(os.getenv("EMBEDDING_TIMEOUT", "5")),

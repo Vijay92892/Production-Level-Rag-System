@@ -20,7 +20,8 @@ def retrieval_metrics(rows: Sequence[dict], k: int = 5) -> dict:
     - recall: share of each question's expected pages that the top k found, averaged.
     - mrr: mean of 1 / (position of the first relevant passage), 0 when none was found.
     """
-    scored = [r for r in rows if not r["unanswerable"] and r["pages_expected"]]
+    # Questions on a PDF that was read whole had no search, so there is nothing to score.
+    scored = [r for r in rows if not r["unanswerable"] and r["pages_expected"] and not r.get("whole_document")]
     if not scored:
         return {"questions": 0, "k": k, "hit_rate": None, "recall": None, "mrr": None}
     hits, recall, reciprocal = 0, 0.0, 0.0

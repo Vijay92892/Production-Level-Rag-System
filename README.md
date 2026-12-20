@@ -17,11 +17,15 @@ and the result is shown next to the answer. Visitors can also upload their own P
 
 - **Answers only from the documents.** Every fact is cited as `[1]`, `[2]`, and the sources panel
   shows the document and page number for each one.
+- **Helps you understand them, not just look things up.** It can summarise, compare and give an
+  assessment ("which project is strongest?"), built only on cited facts and clearly marked as its own
+  view. The live check labels these as assessments and verifies the facts behind them.
 - **Checks every answer live.** Next to each answer, a second AI model from a different company lists the
   answer's claims and marks whether the sources support each one and whether its citation is right.
 - **Refuses when the answer isn't there.** Questions the documents can't answer get a clear
   "I couldn't find that in the documents" instead of a made-up reply.
-- **Lets visitors upload their own PDF.** The file is searched in memory for that visit only
+- **Lets visitors upload their own PDF.** A short one (up to about 15,000 characters, like a resume or a few-page report) is read whole,
+  so questions about the whole document work; a longer one is searched. Either way it stays in memory for that visit only
   and is never saved.
 - **Handles follow-up questions.** "How do I install it?" is rewritten into a full question before searching.
 - **Keeps working when a model fails.** If a model errors, hits the free API limit, or says nothing for
@@ -52,14 +56,18 @@ flowchart LR
 2. **Search.** One SQL query runs two searches: vector similarity (pgvector) for meaning, and
    Postgres full-text search for exact terms like function names. Reciprocal rank fusion merges the
    two rankings, so neither score needs tuning against the other.
-3. **Answer.** The model sees only the top five chunks and must cite them. The app shows only the
-   sources the answer actually cited.
+3. **Answer.** The model sees only the top five chunks and must cite them. A short uploaded PDF is
+   given to the model whole instead, so it can answer questions that need the full document. The
+   model may draw conclusions, but only from cited facts. The app shows only the sources the answer
+   actually cited.
 4. **Check.** A judge model gets the same chunks and the answer, splits the answer into claims, and
-   returns JSON saying whether each claim is supported and correctly cited. Refusals are not sent to it.
+   returns JSON saying whether each claim is a fact or an assessment, supported, and correctly cited. Refusals are not sent to it.
 
 ## Evaluation
 
-Besides the live check on each answer, the app is tested on a fixed set of 35 questions, using the same AI judge. The results are
+Besides the live check on each answer, the app is tested on a fixed set of questions (35 in the run below;
+two that ask for an assessment, such as "Is she a good fit for a data engineering role on AWS?", were added
+since), using the same AI judge. The results are
 saved in the repository and shown on the live site's
 [Evaluation page](https://appuction-level-rag-system-dekkcdqf4povz2d59ostud.streamlit.app/evaluation).
 
@@ -141,7 +149,7 @@ why the app has no reranker: there is almost nothing left for one to improve.
   database never delays an answer and a burst of traffic can't start more threads. Only allow-listed
   fields are saved (event and model names, timings, counts, error types), never questions or documents,
   and events are deleted after 30 days. The Health page summarises them, with true medians.
-- **Two kinds of tests:** 122 automated tests check the code offline, and GitHub Actions runs them on
+- **Two kinds of tests:** 131 automated tests check the code offline, and GitHub Actions runs them on
   every push and pull request, before anything reaches the live app on `main`; the evaluation run checks answer
   quality against the real models.
 

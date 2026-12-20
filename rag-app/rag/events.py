@@ -17,7 +17,7 @@ log = logging.getLogger("rag_app")
 # visitor text: counts, timings, flags, model names, error class names.
 ALLOWED_FIELDS = frozenset({
     "answer_model", "chunks", "cited", "claims", "error", "first_seconds", "keyword_only",
-    "partway", "reason", "refused", "restarts", "role", "supported",
+    "opinions", "partway", "reason", "refused", "restarts", "role", "supported", "whole_document",
 })
 MAX_TEXT = 80  # long enough for a model or error name, too short for a pasted paragraph
 QUEUE_SIZE = 500

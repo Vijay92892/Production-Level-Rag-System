@@ -13,6 +13,7 @@ from evals.run import check_answer, load_cases, summarize
         ('<think>hmm {not json}</think>```json\n{"claims": [{"claim": "a", "supported": false, "citation_ok": false}]}\n```', [False]),
         ('Sure! {"claims": []} Hope this helps.', []),
         ('{"claims": [{"claim": "a", "supported": true}]}', [True]),  # no citation_ok: same as null
+        ('{"claims": [{"claim": "X is best", "kind": "opinion", "supported": true, "citation_ok": true}]}', [True]),
     ],
 )
 def test_judge_reply_is_read_despite_extra_text(reply, supported):
@@ -31,6 +32,7 @@ def test_judge_reply_is_read_despite_extra_text(reply, supported):
         '{"claims": [{"claim": "", "supported": true, "citation_ok": true}]}',
         '{"claims": [{"supported": true, "citation_ok": true}]}',
         '[{"claim": "a", "supported": true, "citation_ok": true}]',
+        '{"claims": [{"claim": "a", "kind": "guess", "supported": true, "citation_ok": true}]}',
     ],
 )
 def test_broken_judge_replies_are_rejected(reply):
@@ -151,3 +153,17 @@ def test_evaluation_page_says_when_results_are_from_older_models(tmp_path, monke
     monkeypatch.setattr("rag.config.load_settings", lambda: settings)  # chat_models: fake-chat
     app = AppTest.from_file("../app_pages/evaluation.py", default_timeout=30).run()
     assert "different set of models" in app.info[0].value and "`fake-chat`" in app.info[0].value
+
+
+def test_claims_without_a_kind_are_facts():
+    assert parse_verdict('{"claims": [{"claim": "a", "supported": true, "citation_ok": null}]}')[0]["kind"] == "fact"
+
+
+def test_whole_document_questions_are_left_out_of_search_metrics():
+    from rag.metrics import retrieval_metrics
+
+    rows = [
+        {"unanswerable": False, "pages_expected": [2], "pages_found": [1, 2], "whole_document": True},
+        {"unanswerable": False, "pages_expected": [3], "pages_found": [3, 1]},
+    ]
+    assert retrieval_metrics(rows)["questions"] == 1 and retrieval_metrics(rows)["mrr"] == 1.0

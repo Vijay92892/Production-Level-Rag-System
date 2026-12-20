@@ -115,13 +115,21 @@ def show_check(turn: dict) -> None:
                 for claim in claims:
                     mark = ":green[:material/check:]" if claim["supported"] else ":red[:material/close:]"
                     note = {False: " :red[(wrong citation)]", None: " :gray[(no citation)]"}.get(claim["citation_ok"], "")
+                    if claim.get("kind") == "opinion":
+                        note = " :blue[(assessment)]" + note
                     st.markdown(f"{mark} {claim['claim']}{note}")
+                if any(c.get("kind") == "opinion" for c in claims):
+                    st.caption("An assessment is the model's own conclusion. It counts as supported when "
+                               "the facts in the sources back it up.")
 
-        pages = ", ".join(f"{chunk.document} p.{chunk.page}" for _, chunk in turn["sources"])
+        # Several cited passages can come from one page: name each page once.
+        pages = ", ".join(dict.fromkeys(f"{chunk.document} p.{chunk.page}" for _, chunk in turn["sources"]))
         found = turn.get("found")
         st.caption(
             (f"Answered by `{turn['model'].split('/')[-1]}` ({model_role(turn['model'])}). " if turn.get("model") else "")
-            + (f"Search found {found} passages; the answer cited {len(turn['sources'])}"
+            + ((f"Read the whole PDF ({found} passages); the answer cited {len(turn['sources'])}"
+                if turn.get("whole_document") else
+                f"Search found {found} passages; the answer cited {len(turn['sources'])}")
              + (f" ({pages})." if pages else ".") if found is not None else "")
             + (f" First words after {turn['first_seconds']:.1f}s." if turn.get("first_seconds") else "")
             + (f" Checked by `{turn['judge'].split('/')[-1]}`." if turn.get("judge") else "")
@@ -176,8 +184,10 @@ def load_upload(file, slot) -> MemoryStore | None:
                 raise UploadError("The app has reached its free limit for today.")
             st.session_state.uploaded += 1
             with slot, st.spinner("Reading your PDF..."):
-                # None while the embedding service is down: the PDF is then searched by keywords.
-                upload["store"] = MemoryStore(chunks, pipeline.embed_chunks(chunks))
+                # A small PDF is read whole, so it needs no embeddings. For a larger one, None
+                # means the embedding service is down: it is then searched by keywords.
+                small = len(chunks) <= settings.whole_document_chunks
+                upload["store"] = MemoryStore(chunks, None if small else pipeline.embed_chunks(chunks))
             log_event(
                 "upload_ready", seconds=round(time.perf_counter() - start, 1), chunks=len(chunks),
                 keyword_only=upload["store"].keyword_only,
@@ -190,7 +200,7 @@ def load_upload(file, slot) -> MemoryStore | None:
         st.session_state.upload = upload
     if upload["problem"]:
         slot.error(upload["problem"])
-    elif upload["store"] is not None and upload["store"].keyword_only:
+    elif upload["store"] is not None and upload["store"].keyword_only and not pipeline.reads_whole(upload["store"]):
         slot.warning(
             "The meaning-based search service is down right now, so your PDF is searched "
             "by keywords only. Use words from the document in your questions."
@@ -346,6 +356,7 @@ elif question and question.strip():
         "seconds": time.perf_counter() - start,
         "model": used.get("model"),
         "keyword_only": used.get("keyword_only", False),
+        "whole_document": used.get("whole_document", False),
         "restarts": used.get("restarts", 0),
         "check": None,
     }
@@ -360,6 +371,7 @@ elif question and question.strip():
         cited=len(sources),
         refused=refused(answer),
         keyword_only=turn["keyword_only"],
+        whole_document=turn["whole_document"],
         restarts=turn["restarts"],
     )
 
@@ -377,6 +389,7 @@ elif question and question.strip():
                         seconds=round(time.perf_counter() - check_start, 1),
                         claims=len(turn["check"]),
                         supported=sum(c["supported"] for c in turn["check"]),
+                        opinions=sum(c.get("kind") == "opinion" for c in turn["check"]),
                         answer_model=turn["model"],
                     )
                 except NoModelLeft:

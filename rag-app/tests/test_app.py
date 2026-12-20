@@ -24,6 +24,16 @@ def app(pipeline, settings, monkeypatch):
 
 
 @pytest.fixture
+def searched_uploads(pipeline, settings, monkeypatch):
+    """Treat every uploaded PDF as too big to read whole, so it is embedded and searched."""
+    import dataclasses
+
+    big = dataclasses.replace(settings, whole_document_chunks=0)
+    monkeypatch.setattr("rag.config.load_settings", lambda: big)
+    pipeline.settings = big
+
+
+@pytest.fixture
 def with_document(pipeline, tmp_path):
     path = tmp_path / "router.txt"
     path.write_text("The router has gigabit speeds.")
@@ -120,7 +130,7 @@ def test_upload_works_without_shared_documents(app):
     assert ask(app).session_state.turns
 
 
-def test_upload_is_read_once_not_on_every_click(app, pipeline, monkeypatch):
+def test_upload_is_read_once_not_on_every_click(app, pipeline, searched_uploads, monkeypatch):
     calls = []
     original = type(pipeline.embeddings).embed_documents
     monkeypatch.setattr(
@@ -183,7 +193,7 @@ def test_refusals_are_not_sent_to_the_judge(app, with_document, pipeline, monkey
     assert calls == [] and any("no claims to check" in c.value for c in app.caption)
 
 
-def test_upload_and_questions_work_when_embeddings_are_down(app, with_document, pipeline, monkeypatch):
+def test_upload_and_questions_work_when_embeddings_are_down(app, with_document, pipeline, searched_uploads, monkeypatch):
     def down(*_):
         raise RuntimeError("DEGRADED function cannot be invoked")
 
@@ -213,7 +223,7 @@ def test_small_talk_gets_a_friendly_reply_without_using_the_api(app, with_docume
         assert conn.execute("SELECT count(*) FROM rag_usage").fetchone()[0] == 0
 
 
-def test_uploads_during_an_embedding_outage_wait_only_once(app, pipeline, monkeypatch):
+def test_uploads_during_an_embedding_outage_wait_only_once(app, pipeline, searched_uploads, monkeypatch):
     calls = []
 
     def down(*_):
@@ -268,3 +278,42 @@ def test_when_every_model_breaks_no_half_answer_is_left(app, with_document, pipe
     assert "Something went wrong" in app.error[0].value
     assert not any("Half of" in m.value for m in app.markdown)
     assert app.session_state.turns == []
+
+
+def test_a_small_pdf_is_read_whole_even_during_an_embedding_outage(app, pipeline, monkeypatch):
+    def down(*_):
+        raise RuntimeError("DEGRADED function cannot be invoked")
+
+    monkeypatch.setattr(type(pipeline.embeddings), "embed_documents", down)
+    monkeypatch.setattr(type(pipeline.embeddings), "embed_query", down)
+    upload(app.run())
+    assert not app.warning  # no keyword-search warning: the PDF isn't searched at all
+    ask(app, "What does this document tell me?")
+    assert app.session_state.turns[0]["whole_document"]
+    captions = " ".join(c.value for c in app.caption)
+    assert "Read the whole PDF (1 passages)" in captions and "Keyword search only" not in captions
+
+
+def test_assessments_are_labelled_in_the_check(app, with_document, pipeline):
+    from langchain_core.language_models import FakeListChatModel
+
+    from rag.pipeline import ModelRouter
+
+    reply = ('{"claims": [{"claim": "Router speed is gigabit", "kind": "fact", "supported": true, "citation_ok": true},'
+             ' {"claim": "The router is a good choice", "kind": "opinion", "supported": true, "citation_ok": true}]}')
+    pipeline.judge_router = ModelRouter([("x/judge", FakeListChatModel(responses=[reply]))])
+    ask(app.run())
+    assert any("(assessment)" in m.value and "good choice" in m.value for m in app.markdown)
+    assert any("An assessment is the model's own conclusion" in c.value for c in app.caption)
+
+
+def test_each_cited_page_is_named_once(app, pipeline, tmp_path):
+    from langchain_core.language_models import FakeListChatModel
+
+    from rag.pipeline import ModelRouter
+
+    pipeline.router = ModelRouter([("fake-chat", FakeListChatModel(responses=["One [1]. Two [2]."]))])
+    upload(app.run(), text="The office opens at nine and closes at five. " * 12)  # one page, several chunks
+    ask(app, "When does the office open?")
+    caption = next(c.value for c in app.caption if "the answer cited" in c.value)
+    assert caption.count("mine.pdf p.1") == 1

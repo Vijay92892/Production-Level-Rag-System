@@ -10,13 +10,18 @@ JUDGE_PROMPT = ChatPromptTemplate.from_messages(
         (
             "system",
             "You check answers written by a document assistant. You get numbered sources and an answer.\n"
-            "Split the answer into its factual claims, ignoring formatting. For each claim decide:\n"
-            '- "supported": true if the sources state it or directly imply it. Statements about what '
-            "the sources do or don't contain count as supported when they are true of the sources.\n"
+            "Split the answer into its claims, ignoring formatting. For each claim decide:\n"
+            '- "kind": "fact" for something the answer presents as true about the documents, or '
+            '"opinion" for the answer\'s own assessment, comparison, recommendation or conclusion '
+            '(for example "the strongest project is X" or "this suggests she is a good fit").\n'
+            '- "supported": for a fact, true if the sources state it or directly imply it. Statements '
+            "about what the sources do or don't contain count as supported when they are true of the "
+            "sources. For an opinion, true if the facts in the sources reasonably back it up, false if "
+            "it goes beyond them or contradicts them.\n"
             '- "citation_ok": true if the source numbers cited for that claim support it, false if they '
             "don't, null if the claim has no citation.\n"
             "Reply with JSON only, no other text:\n"
-            '{{"claims": [{{"claim": "...", "supported": true, "citation_ok": true}}]}}',
+            '{{"claims": [{{"claim": "...", "kind": "fact", "supported": true, "citation_ok": true}}]}}',
         ),
         ("human", "<sources>\n{sources}\n</sources>\n\n<answer>\n{answer}\n</answer>"),
     ]
@@ -50,6 +55,12 @@ def parse_verdict(text: str) -> list[dict]:
         # A missing citation_ok means the same as null: the claim has no citation.
         if not isinstance(claim.get("supported"), bool) or claim.get("citation_ok") not in (True, False, None):
             raise ValueError("claim has wrong field types")
-        cleaned.append({"claim": words.strip(), "supported": claim["supported"], "citation_ok": claim.get("citation_ok")})
+        kind = claim.get("kind", "fact")  # older judges and replies leave it out
+        if kind not in ("fact", "opinion"):
+            raise ValueError("claim has an unknown kind")
+        cleaned.append({
+            "claim": words.strip(), "kind": kind,
+            "supported": claim["supported"], "citation_ok": claim.get("citation_ok"),
+        })
     return cleaned
 
