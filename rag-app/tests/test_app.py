@@ -41,11 +41,15 @@ def with_document(pipeline, tmp_path):
 
 
 def wait_for_checks(app, timeout=10.0):
-    """Answer checks run in a background thread; wait for them, then redraw like the page does."""
+    """Answer checks run in a background thread; wait for them, then redraw like the page does.
+
+    In a browser, a panel showing "Checking the answer" refreshes itself on a timer. The test
+    harness has no timers, so redraw whenever such a panel is on screen, even if its check
+    finished a moment after it was drawn."""
     import time
 
-    if not any(t.get("check") == "pending" for t in app.session_state.turns):
-        return app  # nothing to wait for, so the page doesn't redraw either
+    if not any("Checking the answer" in c.value for c in app.caption):
+        return app  # nothing pending on screen, so the page doesn't redraw either
     deadline = time.monotonic() + timeout
     while any(t.get("check") == "pending" for t in app.session_state.turns):
         assert time.monotonic() < deadline, "an answer check never finished"
